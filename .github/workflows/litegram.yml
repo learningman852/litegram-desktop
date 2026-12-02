@@ -20,6 +20,22 @@ jobs:
       run:
         shell: cmd
     steps:
+      - name: Install ATL for MSVC 14.44.
+        shell: pwsh
+        run: |
+          # windows-latest (VS 2026) ships the 14.44 toolset without its ATL; breakpad needs atlbase.h.
+          $inst = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer"
+          $vs = & "$inst\vswhere.exe" -latest -property installationPath
+          Write-Host "VS: $vs"
+          $p = Start-Process -FilePath "$inst\setup.exe" -Wait -PassThru -ArgumentList `
+            'modify','--installPath',"`"$vs`"", `
+            '--add','Microsoft.VisualStudio.Component.VC.14.44.17.14.ATL', `
+            '--quiet','--norestart','--nocache'
+          Write-Host "Installer exit code: $($p.ExitCode)"
+          $atl = Get-ChildItem "$vs\VC\Tools\MSVC\14.44.*\atlmfc\include\atlbase.h" -ErrorAction SilentlyContinue
+          if (-not $atl) { Write-Error "atlbase.h for 14.44 still missing"; exit 1 }
+          Write-Host "Found $($atl.FullName)"
+
       - name: Clean up preinstalled software.
         shell: pwsh
         run: |
@@ -113,6 +129,22 @@ jobs:
       run:
         shell: cmd
     steps:
+      - name: Install ATL for MSVC 14.44.
+        shell: pwsh
+        run: |
+          # windows-latest (VS 2026) ships the 14.44 toolset without its ATL; breakpad needs atlbase.h.
+          $inst = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer"
+          $vs = & "$inst\vswhere.exe" -latest -property installationPath
+          Write-Host "VS: $vs"
+          $p = Start-Process -FilePath "$inst\setup.exe" -Wait -PassThru -ArgumentList `
+            'modify','--installPath',"`"$vs`"", `
+            '--add','Microsoft.VisualStudio.Component.VC.14.44.17.14.ATL', `
+            '--quiet','--norestart','--nocache'
+          Write-Host "Installer exit code: $($p.ExitCode)"
+          $atl = Get-ChildItem "$vs\VC\Tools\MSVC\14.44.*\atlmfc\include\atlbase.h" -ErrorAction SilentlyContinue
+          if (-not $atl) { Write-Error "atlbase.h for 14.44 still missing"; exit 1 }
+          Write-Host "Found $($atl.FullName)"
+
       - name: Clean up preinstalled software.
         shell: pwsh
         run: |
