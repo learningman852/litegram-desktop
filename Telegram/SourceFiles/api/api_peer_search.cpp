@@ -54,7 +54,8 @@ void PeerSearch::request(
 	}
 	cache.requested = true;
 	cache.result.query = _query;
-	if (_type != Type::WithSponsored
+	if (true // LiteGram: no sponsored peers in search.
+		|| _type != Type::WithSponsored
 		|| _query.size() < kMinSponsoredQueryLength) {
 		cache.sponsoredReady = true;
 	} else {
