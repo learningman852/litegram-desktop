@@ -1,0 +1,306 @@
+name: LiteGram Windows x64
+run-name: "LiteGram Windows x64 · ${{ github.sha }}"
+
+# LiteGram：基于 AstraGram 的便携版，只构建 Windows x64。
+# 构建步骤沿用 Kindness-Net/AstraGram-Desktop-Windows-Build 的 build.yml，
+# 去掉远程派发/来源校验/更新包签名，改为本仓库直接构建并发布 prerelease。
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  # 同前缀旧缓存需要删除，避免超出仓库 10 GB 配额
+  actions: write
+
+concurrency:
+  group: litegram-windows-x64-${{ github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: Windows x64
+    runs-on: windows-latest
+    timeout-minutes: 359
+
+    env:
+      # 4 核 16 GB 的 runner，Release 不带调试信息后 3 路并发（AstraGram 官方取值）
+      BUILD_JOBS: '3'
+      AYUGRAM_TARGET: win64
+      AYUGRAM_TOOLSET_VERSION: '14.52'
+      AYUGRAM_CMAKE_TOOLSET: v145
+      AYUGRAM_CMAKE_GENERATOR: 'Visual Studio 18 2026'
+      AYUGRAM_VCVARS_ARCH: x64
+      SHORT_WORKSPACE: 'D:\w'
+      CACHE_KEY_PREFIX: litegram-win-libs-x64-
+      CCACHE_PACKAGE: ccache-4.14-windows-x86_64
+      CCACHE_SHA256: 2568347a697e103ca1b073981c704ad76fb2507d066c38dba038dd73399d968f
+      CCACHE_TAG: v4.14
+      CCACHE_MAXSIZE: 3G
+      CCACHE_KEY_PREFIX: litegram-win-ccache-x64-
+      ZIP_NAME: LiteGram-Desktop-x64.zip
+
+    steps:
+      - name: Enable Git long paths.
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config --global core.longpaths true
+
+      - name: Check out repository.
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Set up Python.
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      # subst 会被 Python 和 Qt 还原成长路径，复制到物理短目录后再编译。
+      - name: Create short build workspace.
+        shell: cmd
+        run: |
+          robocopy "%GITHUB_WORKSPACE%" "%SHORT_WORKSPACE%" /MIR /XD "%GITHUB_WORKSPACE%\.git" /R:2 /W:1
+          if %ERRORLEVEL% GEQ 8 exit /b %ERRORLEVEL%
+          exit /b 0
+
+      - name: Set up MSVC.
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: ${{ env.AYUGRAM_VCVARS_ARCH }}
+          toolset: ${{ env.AYUGRAM_TOOLSET_VERSION }}
+
+      # 旧 tdesktop 构建踩过坑：固定工具集缺 ATL 时 breakpad 才报错（白跑 50 分钟）。
+      # 这里先检查，缺了就尝试安装，仍缺则立即失败。
+      - name: Ensure ATL for the MSVC toolset.
+        shell: pwsh
+        run: |
+          $atl = Join-Path $env:VCToolsInstallDir 'atlmfc\include\atlbase.h'
+          Write-Host "VCToolsInstallDir=$env:VCToolsInstallDir"
+          if (Test-Path $atl) { Write-Host "ATL present: $atl"; exit 0 }
+          Write-Host "ATL missing, trying to install."
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $installPath = & $vswhere -latest -products * -property installationPath
+          # 从已安装组件里找到当前工具集的版本化组件名（如 ...VC.14.44.17.14.x86.x64），追加 .ATL
+          $json = & $vswhere -latest -products * -include packages -format json | ConvertFrom-Json
+          $short = ($env:VCToolsVersion).TrimEnd('\').Split('.')[0..1] -join '.'
+          $toolComp = $json[0].packages | Where-Object { $_.id -like "Microsoft.VisualStudio.Component.VC.$short.*.x86.x64" } | Select-Object -First 1 -ExpandProperty id
+          $components = @()
+          if ($toolComp) { $components += "$toolComp.ATL" }
+          $components += 'Microsoft.VisualStudio.Component.VC.ATL'
+          foreach ($c in $components) {
+            Write-Host "Installing $c"
+            $p = Start-Process -FilePath "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\setup.exe" `
+              -ArgumentList @('modify', '--installPath', "`"$installPath`"", '--add', $c, '--quiet', '--norestart', '--nocache') `
+              -Wait -PassThru
+            Write-Host "exit code $($p.ExitCode)"
+            if (Test-Path $atl) { Write-Host "ATL installed via $c"; exit 0 }
+          }
+          Write-Error "atlbase.h still missing under $env:VCToolsInstallDir"
+          exit 1
+
+      - name: Restore libraries cache.
+        id: cache-libs
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ${{ env.SHORT_WORKSPACE }}\build\tmp\Libraries
+            ${{ env.SHORT_WORKSPACE }}\build\tmp\ThirdParty
+          key: ${{ env.CACHE_KEY_PREFIX }}${{ env.AYUGRAM_TOOLSET_VERSION }}-${{ env.AYUGRAM_CMAKE_TOOLSET }}-${{ hashFiles('scripts/prebuild.py', '.github/scripts/trim_windows_cache.py', 'scripts/build_support/*.py') }}
+          restore-keys: ${{ env.CACHE_KEY_PREFIX }}
+
+      # 缓存归档保不住符号链接，msys2 的 mtab 与 dev 由运行时重建
+      - name: Clean broken msys2 links.
+        if: steps.cache-libs.outputs.cache-matched-key != ''
+        shell: bash
+        working-directory: ${{ env.SHORT_WORKSPACE }}
+        run: |
+          set -euo pipefail
+          rm -f build/tmp/ThirdParty/msys64/etc/mtab
+          rm -rf build/tmp/ThirdParty/msys64/dev || true
+
+      - name: Free up disk space.
+        shell: bash
+        env:
+          CACHE_HIT: ${{ steps.cache-libs.outputs.cache-hit }}
+        run: |
+          set -euo pipefail
+          free_gb=$(df -BG --output=avail /d | tail -1 | tr -dc '0-9')
+          echo "free space on D: ${free_gb} GiB (cache hit: ${CACHE_HIT})"
+          if test "$CACHE_HIT" = "true" && test "$free_gb" -ge 60; then
+            echo "cache hit with enough free space, skipping cleanup"
+            exit 0
+          fi
+          for d in "/c/Program Files/dotnet" "/c/Program Files (x86)/Android" \
+            "/c/Program Files/Microsoft SDKs/Azure" "/c/Program Files/Microsoft SQL Server" \
+            "/c/Program Files (x86)/Microsoft SQL Server" "/c/Program Files/MongoDB" \
+            "/c/Program Files/MySQL" "/c/Program Files/PostgreSQL" "/c/Program Files/R" \
+            "/c/Program Files/Amazon" "/c/Program Files/LLVM" "/c/Program Files (x86)/LLVM" \
+            "/c/Program Files/nodejs" "/c/Program Files/Microsoft Service Fabric" \
+            "/c/Program Files/Microsoft SDKs/Service Fabric" /c/Miniconda /c/PostgreSQL \
+            /c/cabal /c/ghcup /c/mingw64 /c/msys64 /c/Strawberry /c/vcpkg \
+            /c/hostedtoolcache/windows/go /c/hostedtoolcache/windows/node \
+            /c/hostedtoolcache/windows/PyPy /c/hostedtoolcache/windows/Ruby \
+            /c/hostedtoolcache/windows/Java_Temurin-Hotspot_jdk; do
+            rm -rf "$d" || true
+          done
+          df -h /c || true
+          df -h /d || true
+
+      # 旧 tdesktop 构建在编译期报过 C1060（编译器堆空间不足），这里预先加大页面文件。
+      # 放在 C: 上，避免挤占 D: 上依赖编译所需的空间。
+      - name: Configure pagefile.
+        uses: al-cheb/configure-pagefile-action@v1.4
+        with:
+          minimum-size: 16GB
+          maximum-size: 32GB
+          disk-root: "C:"
+
+      - name: Build dependencies.
+        id: build-dependencies
+        shell: cmd
+        working-directory: ${{ env.SHORT_WORKSPACE }}
+        run: python scripts/prebuild.py
+
+      # 中间产物不入库可把缓存压到 10 GB 限制内
+      - name: Trim intermediate build files.
+        id: trim-dependencies
+        shell: cmd
+        working-directory: ${{ env.SHORT_WORKSPACE }}
+        run: python .github/scripts/trim_windows_cache.py build/tmp/Libraries build/tmp/ThirdParty
+
+      # 依赖成功后先删同前缀旧缓存再上传；应用编译失败也不会丢掉依赖成果。
+      - name: Drop old libraries caches.
+        if: steps.build-dependencies.outcome == 'success' && steps.trim-dependencies.outcome == 'success' && steps.cache-libs.outputs.cache-hit != 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -uo pipefail
+          ids=$(gh api "repos/$GITHUB_REPOSITORY/actions/caches?per_page=100&key=$CACHE_KEY_PREFIX" \
+            --jq ".actions_caches[] | select(.ref == \"$GITHUB_REF\") | .id" || true)
+          for id in $ids; do
+            echo "delete old libraries cache $id"
+            gh api --method DELETE "repos/$GITHUB_REPOSITORY/actions/caches/$id" || true
+          done
+
+      - name: Save libraries cache.
+        if: steps.build-dependencies.outcome == 'success' && steps.trim-dependencies.outcome == 'success' && steps.cache-libs.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ${{ env.SHORT_WORKSPACE }}\build\tmp\Libraries
+            ${{ env.SHORT_WORKSPACE }}\build\tmp\ThirdParty
+          key: ${{ steps.cache-libs.outputs.cache-primary-key }}
+
+      - name: Install ccache.
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          temp=$(cygpath -u "$RUNNER_TEMP")
+          gh release download "$CCACHE_TAG" --repo ccache/ccache \
+            --pattern "$CCACHE_PACKAGE.zip" --output "$temp/ccache.zip"
+          echo "$CCACHE_SHA256  $temp/ccache.zip" | sha256sum -c -
+          python -m zipfile -e "$temp/ccache.zip" "$temp"
+          echo "AYUGRAM_CCACHE=$(cygpath -w "$temp/$CCACHE_PACKAGE/ccache.exe")" >> "$GITHUB_ENV"
+          echo "CCACHE_DIR=$(cygpath -w "$temp/ccache-data")" >> "$GITHUB_ENV"
+
+      - name: Restore compiler cache.
+        id: cache-ccache
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: ${{ env.CCACHE_KEY_PREFIX }}${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ${{ env.CCACHE_KEY_PREFIX }}
+
+      - name: Build LiteGram (AstraGram) Desktop.
+        id: build-app
+        shell: cmd
+        working-directory: ${{ env.SHORT_WORKSPACE }}
+        run: |
+          "%AYUGRAM_CCACHE%" -z || exit /b 1
+          python scripts/build.py --jobs %BUILD_JOBS% --pack --clean-pack
+
+      # 编译失败也保存 ccache，重跑时已编过的文件直接命中。
+      - name: Drop old compiler caches.
+        if: ${{ !cancelled() && steps.cache-ccache.outcome == 'success' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -uo pipefail
+          "$(cygpath -u "$AYUGRAM_CCACHE")" --show-stats || true
+          ids=$(gh api "repos/$GITHUB_REPOSITORY/actions/caches?per_page=100&key=$CCACHE_KEY_PREFIX" \
+            --jq ".actions_caches[] | select(.ref == \"$GITHUB_REF\") | .id" || true)
+          for id in $ids; do
+            echo "delete old ccache $id"
+            gh api --method DELETE "repos/$GITHUB_REPOSITORY/actions/caches/$id" || true
+          done
+
+      - name: Save compiler cache.
+        if: ${{ !cancelled() && steps.cache-ccache.outcome == 'success' }}
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: ${{ steps.cache-ccache.outputs.cache-primary-key }}
+
+      - name: Package portable zip.
+        id: package
+        shell: bash
+        working-directory: ${{ env.SHORT_WORKSPACE }}
+        run: |
+          set -euo pipefail
+          release=(build/AstraGram-v*-win-x64-release)
+          test "${#release[@]}" -eq 1
+          test -f "${release[0]}/AstraGram.exe"
+          rm -rf pkg && mkdir -p pkg/LiteGram
+          cp -r "${release[0]}"/. pkg/LiteGram/
+          # 便携模式：数据放在 exe 旁边的 TelegramForcePortable，不和其他客户端共用 tdata
+          mkdir -p pkg/LiteGram/TelegramForcePortable
+          touch pkg/LiteGram/TelegramForcePortable/.keep
+          (cd pkg/LiteGram && 7z a -tzip "../../$ZIP_NAME" . > /dev/null)
+          ls -la "$ZIP_NAME"
+          echo "zip=$(cygpath -w "$PWD/$ZIP_NAME")" >> "$GITHUB_OUTPUT"
+          echo "tag=litegram-$(TZ=Asia/Shanghai date +%Y%m%d)-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+          echo "version=$(basename "${release[0]}" | sed -E 's/^AstraGram-v(.*)-win-x64-release$/\1/')" >> "$GITHUB_OUTPUT"
+
+      - name: Upload artifact.
+        uses: actions/upload-artifact@v7
+        with:
+          name: LiteGram-Desktop-x64
+          path: ${{ steps.package.outputs.zip }}
+          retention-days: 7
+
+      - name: Publish prerelease.
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.package.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: LiteGram Desktop ${{ steps.package.outputs.tag }}
+          prerelease: true
+          make_latest: false
+          files: ${{ steps.package.outputs.zip }}
+          body: |
+            LiteGram Desktop（Windows x64 便携版），基于 AstraGram ${{ steps.package.outputs.version }}（tdesktop + AyuGram 系）。
+
+            **使用方法**：下载 `LiteGram-Desktop-x64.zip`，解压到任意文件夹，运行 `AstraGram.exe`。
+            压缩包里自带 `TelegramForcePortable` 文件夹，登录数据都存在程序旁边，不会和官方 Telegram 共用。
+
+            **自带功能**（在 设置 → AstraGram Preferences 里调整）：
+            - 去广告：默认开启，不显示赞助消息和推广频道。
+            - 防撤回 / 编辑历史：默认开启，别人删掉的消息会保留并标记，编辑前的内容可查看。
+            - 幽灵模式：默认关闭，可在设置里或侧边栏开关一键开启（不发已读、不发在线、不发正在输入）。
+            - 消息过滤：在「正则过滤」里启用并添加关键词/正则表达式，命中的消息会被隐藏。
+
+            自动检查更新默认关闭（AstraGram 的更新源会把程序换回原版 AstraGram，请勿手动开启）。
+            窗口标题显示 LiteGram。
+
+            源码提交：${{ github.sha }}

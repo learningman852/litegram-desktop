@@ -928,7 +928,7 @@ void ExtrasSettings::setShowPrivateChatReactions(bool val) {
 
 QString ExtrasSettings::appDisplayName() const {
 	const auto &name = _customAppName.current();
-	return name.isEmpty() ? u"AstraGram"_q : name;
+	return name.isEmpty() ? u"LiteGram"_q : name;
 }
 
 void ExtrasSettings::setCustomAppName(const QString &val) {

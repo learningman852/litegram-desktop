@@ -47,7 +47,7 @@ void editAppNameBox(not_null<Ui::GenericBox*> box) {
 		box,
 		st::defaultInputField,
 		Ui::InputField::Mode::SingleLine,
-		rpl::single(u"AstraGram"_q),
+		rpl::single(u"LiteGram"_q),
 		ExtrasSettings::getInstance().customAppName()));
 	field->setObjectName(u"customAppNameInput"_q);
 	field->selectAll();
