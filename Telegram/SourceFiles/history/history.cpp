@@ -1694,11 +1694,16 @@ void History::newItemAdded(not_null<HistoryItem*> item, NewAddType type) {
 		.item = item,
 		.type = Data::ItemNotificationType::Message,
 	};
-	if (item->showNotification()) {
+	// LiteGram: no notifications for messages with blocked keywords.
+	const auto liteGramBlocked = !item->out()
+		&& !item->isService()
+		&& LiteGramTextBlocked(item->originalText().text, peer->isUser());
+	if (item->showNotification() && !liteGramBlocked) {
 		item->notificationThread()->pushNotification(notification);
 	}
 	owner().notifyNewItemAdded(item);
-	const auto stillShow = item->showNotification(); // Could be read already.
+	const auto stillShow = item->showNotification() // Could be read already.
+		&& !liteGramBlocked;
 	if (stillShow) {
 		Core::App().notifications().schedule(notification);
 	}

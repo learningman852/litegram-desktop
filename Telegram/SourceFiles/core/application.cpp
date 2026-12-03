@@ -319,6 +319,9 @@ void Application::run() {
 
 	startLocalStorage();
 
+	// LiteGram: read (or create) LiteGram.ini next to the executable.
+	LiteGramSettings();
+
 	style::SetCustomFont(settings().customFontFamily());
 	style::internal::StartFonts();
 

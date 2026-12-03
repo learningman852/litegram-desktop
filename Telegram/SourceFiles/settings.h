@@ -137,3 +137,14 @@ inline void ValidateScale() {
 	SetScaleChecked(cConfigScale());
 	style::SetScale(cEvalScale(cConfigScale()));
 }
+
+// LiteGram: options read once from LiteGram.ini next to the executable.
+struct LiteGramConfig {
+	bool antiRecall = true;
+	bool ghostRead = false;
+	bool ghostTyping = false;
+	QStringList blockKeywords;
+	bool blockInPrivate = false;
+};
+const LiteGramConfig &LiteGramSettings();
+[[nodiscard]] bool LiteGramTextBlocked(const QString &text, bool isPrivate);

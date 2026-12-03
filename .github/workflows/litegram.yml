@@ -250,6 +250,7 @@ jobs:
           ls -la "$OUT" | head -50
           mkdir -p pkg/LiteGram/TelegramForcePortable
           cp "$OUT/Telegram.exe" pkg/LiteGram/LiteGram.exe
+          cp "$TBUILD/$REPO_NAME/.github/litegram/LiteGram.ini" pkg/LiteGram/LiteGram.ini
           cd pkg && 7z a -tzip ../LiteGram-Desktop-x64.zip LiteGram
           V=$(date +%Y%m%d)-${GITHUB_SHA::7}
           echo "TAG=desktop-$V" >> $GITHUB_ENV
@@ -260,5 +261,29 @@ jobs:
           tag_name: ${{ env.TAG }}
           name: LiteGram Desktop ${{ env.TAG }}
           prerelease: true
-          body: "基于官方 Telegram Desktop 源码，去掉赞助广告。解压后运行 LiteGram.exe，数据保存在同目录的 TelegramForcePortable 文件夹。"
+          body: |
+            基于官方 Telegram Desktop 源码的 LiteGram 版。解压后运行 LiteGram.exe，数据保存在同目录的 TelegramForcePortable 文件夹（便携模式，不和官方客户端共用数据）。
+
+            **功能**
+            - 去广告：不请求、不显示赞助消息和搜索里的推广频道。
+            - 防撤回：别人撤回或删除的消息不会消失，末尾会标上「🗑 已撤回」（只对已加载的消息有效，重启后消失；自己发的消息照常删除）。
+            - 幽灵已读：不发送已读回执，本地照样清零未读。
+            - 幽灵输入：不发送「正在输入…」。
+            - 关键词屏蔽：群和频道里包含关键词的消息直接隐藏，也不弹通知；可选私聊也屏蔽。
+            - 窗口标题显示 LiteGram。
+
+            **配置：LiteGram.ini**
+            和 LiteGram.exe 放在同一目录，压缩包里已带一份；删掉后首次启动会自动重新生成。用记事本打开修改，保存后重启 LiteGram 生效：
+            ```ini
+            ; 防撤回
+            AntiRecall=true
+            ; 幽灵已读
+            GhostRead=false
+            ; 幽灵输入
+            GhostTyping=false
+            ; 屏蔽关键词，用 | 分隔，不区分大小写
+            BlockKeywords=广告|推广
+            ; 私聊也按关键词屏蔽
+            BlockInPrivate=false
+            ```
           files: LiteGram-Desktop-x64.zip

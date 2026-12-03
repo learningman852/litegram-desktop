@@ -111,6 +111,9 @@ bool SendProgressManager::updated(const Key &key, bool doing) {
 void SendProgressManager::send(const Key &key, int progress) {
 	if (skipRequest(key)) {
 		return;
+	} else if (LiteGramSettings().ghostTyping
+		&& key.type != SendProgressType::Speaking) {
+		return; // LiteGram: don't send typing / uploading actions.
 	}
 	using Type = SendProgressType;
 	const auto action = [&]() -> MTPsendMessageAction {

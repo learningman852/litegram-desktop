@@ -749,6 +749,17 @@ void Histories::sendReadRequests() {
 void Histories::sendReadRequest(not_null<History*> history, State &state) {
 	Expects(state.willReadTill > state.sentReadTill);
 
+	if (LiteGramSettings().ghostRead) {
+		// LiteGram: don't send the read receipt, mark as read locally,
+		// the way an updateReadHistoryInbox from the server would.
+		const auto tillId = base::take(state.willReadTill);
+		state.willReadWhen = 0;
+		crl::on_main(&session(), [=] {
+			history->inboxRead(tillId);
+			history->validateMonoAndForumUnread(tillId);
+		});
+		return;
+	}
 	const auto tillId = state.sentReadTill = base::take(state.willReadTill);
 	state.willReadWhen = 0;
 	state.sentReadDone = false;

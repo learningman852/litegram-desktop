@@ -1639,7 +1639,16 @@ bool Element::isHiddenByGroup() const {
 }
 
 bool Element::isHidden() const {
-	return isHiddenByGroup();
+	if (isHiddenByGroup()) {
+		return true;
+	}
+	// LiteGram: hide incoming messages with blocked keywords.
+	const auto item = data();
+	return !item->out()
+		&& !item->isService()
+		&& LiteGramTextBlocked(
+			item->originalText().text,
+			item->history()->peer->isUser());
 }
 
 void Element::overrideMedia(std::unique_ptr<Media> media) {

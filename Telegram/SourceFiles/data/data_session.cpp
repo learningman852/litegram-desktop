@@ -316,6 +316,26 @@ void EnumerateStaticMediaPhotos(
 	}
 }
 
+// LiteGram: keep a message deleted by the server and mark it instead.
+// Returns true if the message was kept (should not be destroyed).
+[[nodiscard]] bool LiteGramKeepRecalled(not_null<HistoryItem*> item) {
+	if (!LiteGramSettings().antiRecall
+		|| item->out()
+		|| item->isService()
+		|| !item->isRegular()) {
+		return false;
+	}
+	const auto mark = QString::fromUtf8(
+		" \xf0\x9f\x97\x91 \xe5\xb7\xb2\xe6\x92\xa4\xe5\x9b\x9e");
+	auto text = item->originalText();
+	if (!text.text.endsWith(mark)) {
+		text.text.append(mark);
+		item->setText(std::move(text));
+		item->history()->owner().requestItemTextRefresh(item);
+	}
+	return true;
+}
+
 } // namespace
 
 Session::Session(not_null<Main::Session*> session)
@@ -3392,6 +3412,9 @@ void Session::processMessagesDeleted(
 	for (const auto &messageId : data) {
 		const auto i = list ? list->find(messageId.v) : Messages::iterator();
 		if (list && i != list->end()) {
+			if (LiteGramKeepRecalled(i->second)) {
+				continue;
+			}
 			const auto history = i->second->history();
 			toDestroy.push_back(i->second);
 			historiesToCheck.emplace(history);
@@ -3418,6 +3441,9 @@ void Session::processNonChannelMessagesDeleted(const QVector<MTPint> &data) {
 	auto historiesToCheck = base::flat_set<not_null<History*>>();
 	for (const auto &messageId : data) {
 		if (const auto item = nonChannelMessage(messageId.v)) {
+			if (LiteGramKeepRecalled(item)) {
+				continue;
+			}
 			const auto history = item->history();
 			toDestroy.push_back(item);
 			historiesToCheck.emplace(history);
