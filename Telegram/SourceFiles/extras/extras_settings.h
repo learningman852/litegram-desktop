@@ -339,7 +339,7 @@ public:
 	[[nodiscard]] bool removeMessageTail() const { return _removeMessageTail.current(); }
 	[[nodiscard]] bool disableNotificationsDelay() const { return _disableNotificationsDelay.current(); }
 	[[nodiscard]] bool localPremium() const { return _localPremium.current(); }
-	[[nodiscard]] bool devFeaturesEnabled() const { return _devFeaturesEnabled.current(); }
+	[[nodiscard]] bool devFeaturesEnabled() const { return true; } // LiteGram: always show ghost/archive/filters
 	[[nodiscard]] bool showChannelReactions() const { return _showChannelReactions.current(); }
 	[[nodiscard]] bool showGroupReactions() const { return _showGroupReactions.current(); }
 	[[nodiscard]] bool showPrivateChatReactions() const { return _showPrivateChatReactions.current(); }
