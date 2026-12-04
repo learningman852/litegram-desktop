@@ -761,8 +761,8 @@ private:
 	rpl::variable<bool> _saveMessagesHistory = true;
 	rpl::variable<bool> _saveForBots = false;
 	std::unordered_set<int64> _shadowBanIds;
-	rpl::variable<bool> _filtersEnabled = false;
-	rpl::variable<bool> _filtersEnabledInChats = false;
+	rpl::variable<bool> _filtersEnabled = true; // LiteGram
+	rpl::variable<bool> _filtersEnabledInChats = true; // LiteGram
 	rpl::variable<bool> _hideFromBlocked = false;
 	rpl::variable<bool> _semiTransparentDeletedMessages = false;
 	rpl::variable<bool> _disableAds = true;

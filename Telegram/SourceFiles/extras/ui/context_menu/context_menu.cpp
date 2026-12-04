@@ -1,5 +1,7 @@
 #include "extras/ui/context_menu/context_menu.h"
 
+#include <QtCore/QRegularExpression>
+
 #include "apiwrap.h"
 #include "lang_auto.h"
 #include "mainwidget.h"
@@ -9,6 +11,8 @@
 #include "extras/features/delete_messages/delete_own_messages.h"
 #include "extras/features/delete_messages/local_message_deletion.h"
 #include "extras/features/filters/filters_controller.h"
+#include "extras/features/filters/filters_utils.h"
+#include "data/data_groups.h"
 #include "extras/features/forward/extras_forward.h"
 #include "extras/features/forward/extras_forward_rich.h"
 #include "extras/features/video_cover/video_cover.h"
@@ -1100,6 +1104,74 @@ void AddVideoCoverAction(
 	}, &st::menuIconPhoto);
 }
 
+namespace {
+
+// LiteGram: escape only regex metacharacters so CJK text stays readable.
+QString LiteGramEscapeRegex(const QString &text) {
+	static const auto special = u"\\^$.|?*+()[]{}"_q;
+	auto result = QString();
+	result.reserve(text.size() * 2);
+	for (const auto ch : text) {
+		if (special.contains(ch)) {
+			result.append(QChar('\\'));
+		}
+		result.append(ch);
+	}
+	return result;
+}
+
+// LiteGram: pick a keyword that identifies an ad without selecting text.
+// Prefer a t.me link or @username (not the current chat's own), otherwise
+// the first 20 characters of the longest meaningful line.
+QString LiteGramAutoKeyword(not_null<HistoryItem*> item) {
+	const auto group = item->history()->owner().groups().find(item);
+	const auto text = FilterUtils::extractAllText(item, group);
+	if (text.trimmed().isEmpty()) {
+		return QString();
+	}
+	const auto own = item->history()->peer->username().toLower();
+	static const auto linkRe = QRegularExpression(
+		u"(?:t\\.me|telegram\\.me)/(?:joinchat/|\\+)?([A-Za-z0-9_\\-]{4,})"_q,
+		QRegularExpression::CaseInsensitiveOption);
+	static const auto mentionRe = QRegularExpression(
+		u"@([A-Za-z][A-Za-z0-9_]{4,31})"_q);
+	for (const auto &re : { linkRe, mentionRe }) {
+		auto it = re.globalMatch(text);
+		while (it.hasNext()) {
+			const auto m = it.next();
+			const auto name = m.captured(1);
+			if (!own.isEmpty() && name.toLower() == own) {
+				continue;
+			}
+			return LiteGramEscapeRegex(name);
+		}
+	}
+	auto best = QString();
+	for (const auto &raw : text.split('\n')) {
+		auto line = QString();
+		for (const auto ch : raw) {
+			if (ch.isLetterOrNumber() || ch.isSpace()) {
+				line.append(ch);
+			} else if (!line.isEmpty() && !line.endsWith(' ')) {
+				line.append(' ');
+			}
+		}
+		line = line.simplified();
+		if (line.contains(u"http"_q)) {
+			continue;
+		}
+		if (line.size() > best.size()) {
+			best = line;
+		}
+	}
+	if (best.size() < 2) {
+		return QString();
+	}
+	return LiteGramEscapeRegex(best.left(20).trimmed());
+}
+
+} // namespace
+
 void AddCreateFilterAction(not_null<Ui::PopupMenu*> menu,
 						   not_null<Window::SessionController*> controller,
 						   HistoryItem *item,
@@ -1109,7 +1181,15 @@ void AddCreateFilterAction(not_null<Ui::PopupMenu*> menu,
 		return;
 	}
 
-	if (!item || selectedText.isEmpty()) {
+	if (!item) {
+		return;
+	}
+	// LiteGram: without a selection, offer "block this" with an auto keyword.
+	const auto automatic = selectedText.isEmpty();
+	const auto keyword = automatic
+		? LiteGramAutoKeyword(item)
+		: selectedText;
+	if (keyword.isEmpty()) {
 		return;
 	}
 	const auto target = contextMenuTarget(settings.showAddFilterInContextMenu(), menu);
@@ -1119,11 +1199,13 @@ void AddCreateFilterAction(not_null<Ui::PopupMenu*> menu,
 	menu = target;
 
 	menu->addAction(
-		tr::extras_RegexFilterQuickAdd(tr::now),
+		automatic
+			? u"\u5C4F\u853D\u8FD9\u6761"_q
+			: tr::extras_RegexFilterQuickAdd(tr::now),
 		[=]
 		{
 			RegexFilter filter;
-			filter.text = selectedText.toStdString();
+			filter.text = keyword.toStdString();
 			filter.enabled = true;
 			filter.caseInsensitive = true;
 			filter.reversed = false;

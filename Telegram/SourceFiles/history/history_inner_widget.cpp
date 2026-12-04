@@ -3355,6 +3355,7 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
 		}
 
 		ExtrasUi::AddHistoryAction(_menu, item);
+		ExtrasUi::AddCreateFilterAction(_menu, _controller, item, QString()); // LiteGram
 		ExtrasUi::AddUserMessagesAction(_menu, item);
 		ExtrasUi::AddMessageDetailsAction(_menu, item);
 	};
