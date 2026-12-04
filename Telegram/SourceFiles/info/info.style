@@ -612,7 +612,8 @@ infoProfileToggle: Toggle(defaultToggle) {
 	untoggledFg: menuIconFg;
 }
 infoProfileToggleOver: Toggle(infoProfileToggle) {
-	untoggledFg: menuIconFgOver;
+	// LiteGram: hover must not make an off switch look on.
+	untoggledFg: menuIconFg;
 }
 infoProfileButton: SettingsButton(defaultSettingsButton) {
 	style: defaultTextStyle;
