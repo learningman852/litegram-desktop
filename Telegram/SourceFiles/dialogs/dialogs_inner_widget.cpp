@@ -2838,6 +2838,16 @@ void InnerWidget::selectByMouse(QPoint globalPosition) {
 				_selectedMorePosts = selectedMorePosts;
 			}
 		}
+		if (_previewResults.empty() && _selectedMorePosts) {
+			// LiteGram: the "show more" bar is gone (e.g. after switching to
+			// the public posts tab), don't let a stale hover eat row clicks.
+			_selectedMorePosts = false;
+			update();
+		}
+		if (_searchResults.empty() && _selectedChatTypeFilter) {
+			_selectedChatTypeFilter = false;
+			update();
+		}
 		if (!_searchResults.empty()) {
 			auto skip = searchedOffset();
 			auto searchedSelected = (mouseY >= skip) ? ((mouseY - skip) / _st->height) : -1;
@@ -6451,7 +6461,7 @@ bool InnerWidget::chooseRow(
 		PeerId pressedSublistPeerId) {
 	if (chooseHashtag()) {
 		return true;
-	} else if (_selectedMorePosts) {
+	} else if (_selectedMorePosts && !_previewResults.empty()) { // LiteGram
 		if (_searchHashOrCashtag != HashOrCashtag::None) {
 			_changeSearchTabRequests.fire(ChatSearchTab::PublicPosts);
 		}
