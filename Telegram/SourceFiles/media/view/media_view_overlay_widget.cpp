@@ -1406,7 +1406,7 @@ void OverlayWidget::updateControlsGeometry() {
 		_minUsedTop + (_maxUsedHeight - _saveMsg.height()) / 2);
 	_photoRadialRect = QRect(
 		QPoint(
-			(width() - st::radialSize.width()) / 2,
+			(lightboxContentRight() - st::radialSize.width()) / 2, // LiteGram
 			_minUsedTop + (_maxUsedHeight - st::radialSize.height()) / 2),
 		st::radialSize);
 
@@ -1539,9 +1539,16 @@ void OverlayWidget::updateNavigationControlsGeometry() {
 		const auto size = st::extrasViewerNavSize;
 		const auto skip = st::extrasViewerNavSkip;
 		const auto top = _minUsedTop + (_maxUsedHeight - size) / 2;
+		// LiteGram: 右侧翻页按钮放在画面区域右边（缩略图条左边），
+		// 有竖排视频控制按钮时再让到按钮列左边。
+		auto right = lightboxContentRight() - skip;
+		if (controllerOverContent() && _streamed && _streamed->controls) {
+			right -= _streamed->controls->sideColumnSize().width()
+				+ st::extrasViewerSideGap;
+		}
 		_leftNav = _leftNavOver = QRect(skip, top, size, size);
 		_rightNav = _rightNavOver = QRect(
-			width() - skip - size,
+			std::max(right - size, skip + size),
 			top,
 			size,
 			size);
@@ -2079,7 +2086,9 @@ void OverlayWidget::contentSizeChanged() {
 }
 
 void OverlayWidget::recountSkipTop() {
-	const auto controllerBottomNoFullScreenVideo = _groupThumbs
+	// LiteGram: 窗口内样式的缩略图条在右侧，不占底部。
+	const auto controllerBottomNoFullScreenVideo = (_groupThumbs
+		&& !lightboxStyle())
 		? _groupThumbsTop
 		: height();
 	// We need the bottom in case of non-full-screen-video mode
@@ -2141,8 +2150,9 @@ void OverlayWidget::resizeContentByScreenSize() {
 	}
 	recountSkipTop();
 	clearDragOvershoot();
+	// LiteGram: 窗口内样式的画面只用右侧缩略图条左边的区域。
 	const auto availableWidth = (lightboxStyle() && !_fullScreenVideo)
-		? (width() - 2 * lightboxSidePadding())
+		? (lightboxContentRight() - 2 * lightboxSidePadding())
 		: width();
 	const auto countZoomFor = [&](int outerw, int outerh) {
 		auto result = float64(outerw) / _width;
@@ -2179,7 +2189,7 @@ void OverlayWidget::resizeContentByScreenSize() {
 		_w = _width;
 		_h = _height;
 	}
-	_x = (width() - _w) / 2;
+	_x = (lightboxContentRight() - _w) / 2; // LiteGram
 	_y = _fullScreenVideo
 		? (_minUsedTop + (_maxUsedHeight - _h) / 2)
 		: (_skipTop + (useh - _h) / 2);
@@ -3765,6 +3775,16 @@ void OverlayWidget::initGroupThumbs() {
 
 	_groupThumbs->updateRequests(
 	) | rpl::on_next([this](QRect rect) {
+		if (lightboxStyle()) {
+			// LiteGram: 右侧竖条整条重绘，也整条用来判断点击和滚轮。
+			_groupThumbsRect = QRect(
+				_groupThumbsLeft,
+				_groupThumbsTop,
+				_groupThumbs->height(),
+				_groupThumbsAvailableWidth);
+			update(_groupThumbsRect);
+			return;
+		}
 		const auto shift = (width() / 2);
 		_groupThumbsRect = QRect(
 			shift + rect.x(),
@@ -3794,11 +3814,17 @@ void OverlayWidget::initGroupThumbs() {
 		}
 	}, _groupThumbs->lifetime());
 
-	_groupThumbsRect = QRect(
-		_groupThumbsLeft,
-		_groupThumbsTop,
-		width() - 2 * _groupThumbsLeft,
-		height() - _groupThumbsTop);
+	_groupThumbsRect = lightboxStyle()
+		? QRect( // LiteGram: 右侧竖条。
+			_groupThumbsLeft,
+			_groupThumbsTop,
+			_groupThumbs->height(),
+			_groupThumbsAvailableWidth)
+		: QRect(
+			_groupThumbsLeft,
+			_groupThumbsTop,
+			width() - 2 * _groupThumbsLeft,
+			height() - _groupThumbsTop);
 }
 
 void OverlayWidget::clearControlsState() {

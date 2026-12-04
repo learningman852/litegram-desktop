@@ -36,10 +36,10 @@ namespace {
 
 constexpr auto kThumbDuration = crl::time(150);
 constexpr auto kAliveOpacity = 0.7;
-// 窗口内样式：其余缩略图半透明，底色为 30% 黑，计数略淡。
+// 窗口内样式：其余缩略图半透明，底色为 30% 黑。
+// LiteGram: 窗口内样式竖排在右侧，不画计数文字。
 constexpr auto kCompactAliveOpacity = 0.5;
 constexpr auto kCompactBgOpacity = 0.3;
-constexpr auto kCompactCounterOpacity = 0.75;
 
 int Round(float64 value) {
 	return int(base::SafeRound(value));
@@ -59,15 +59,14 @@ struct Metrics {
 
 [[nodiscard]] Metrics ComputeMetrics(bool compact) {
 	if (compact) {
-		// 下边距含底色到窗口底边的距离。
+		// LiteGram: 竖排，height 是横向宽度，width 是纵向高度。
 		return {
 			.height = st::extrasViewerGroupHeight,
 			.width = st::extrasViewerGroupWidth,
 			.widthMax = st::extrasViewerGroupWidthMax,
 			.skip = st::extrasViewerGroupSkip,
 			.skipCurrent = st::extrasViewerGroupSkip,
-			.padding = (st::extrasViewerGroupPadding
-				+ QMargins(0, 0, 0, st::extrasViewerGroupBottom)),
+			.padding = st::extrasViewerGroupPadding,
 		};
 	}
 	return {
@@ -78,11 +77,6 @@ struct Metrics {
 		.skipCurrent = st::mediaviewGroupSkipCurrent,
 		.padding = st::mediaviewGroupPadding,
 	};
-}
-
-[[nodiscard]] int CompactCounterWidth() {
-	return st::extrasViewerGroupCounterSkip
-		+ st::extrasViewerGroupCounterFont->width(u"0000 / 0000"_q);
 }
 
 [[nodiscard]] const std::array<QImage, 4> &CompactCorners() {
@@ -301,8 +295,8 @@ std::optional<WebPageCollage::Item> PollAnswerMediaItemByIndex(
 int ComputeThumbsLimit(int availableWidth, bool compact) {
 	const auto metrics = ComputeMetrics(compact);
 	if (compact) {
-		// 当前项居中，两侧都要留出底色内边距和计数的宽度。
-		availableWidth -= 2 * (metrics.padding.right() + CompactCounterWidth());
+		// LiteGram: 竖排，可用长度是高度，两端留出底色内边距。
+		availableWidth -= metrics.padding.top() + metrics.padding.bottom();
 	}
 	const auto singleWidth = metrics.width + 2 * metrics.skip;
 	const auto currentWidth = metrics.widthMax + 2 * metrics.skipCurrent;
@@ -610,7 +604,11 @@ void GroupThumbs::Thumb::paint(
 	const auto width = currentWidth();
 	const auto opacity = p.opacity();
 	if (_compact) {
-		paintCompact(p, QRect(left, y, width, _metrics.height), opacity);
+		// LiteGram: 竖排，left/width 换成纵向位置和高度。
+		paintCompact(
+			p,
+			QRect(x, y + currentLeft(), _metrics.height, width),
+			opacity);
 		return;
 	}
 	p.setOpacity(_opacity.current() * opacity);
@@ -639,22 +637,33 @@ void GroupThumbs::Thumb::paintCompact(
 		QPainter &p,
 		QRect to,
 		float64 opacity) {
-	if (to.width() <= 0) {
+	if (to.width() <= 0 || to.height() <= 0) {
 		return;
 	}
 	const auto ratio = style::DevicePixelRatio();
-	if (!_full.isNull() && _rounded.width() != to.width() * ratio) {
+	if (!_full.isNull() && _rounded.size() != to.size() * ratio) {
 		auto frame = QImage(
 			to.size() * ratio,
 			QImage::Format_ARGB32_Premultiplied);
 		frame.setDevicePixelRatio(ratio);
 		frame.fill(Qt::transparent);
 		auto q = QPainter(&frame);
-		const auto take = to.width() * ratio;
+		// LiteGram: 按目标比例从缓存图中间裁剪，横竖排都适用。
+		auto takeWidth = _full.width();
+		auto takeHeight = _full.height();
+		if (takeWidth * to.height() > takeHeight * to.width()) {
+			takeWidth = takeHeight * to.width() / to.height();
+		} else {
+			takeHeight = takeWidth * to.height() / to.width();
+		}
 		q.drawPixmap(
 			QRect(QPoint(), to.size()),
 			_full,
-			QRect((_full.width() - take) / 2, 0, take, _full.height()));
+			QRect(
+				(_full.width() - takeWidth) / 2,
+				(_full.height() - takeHeight) / 2,
+				takeWidth,
+				takeHeight));
 		q.end();
 		_rounded = Images::Round(std::move(frame), CompactCorners());
 	}
@@ -1168,6 +1177,12 @@ void GroupThumbs::resizeToWidth(int newWidth) {
 
 int GroupThumbs::height() const {
 	const auto metrics = ComputeMetrics(_compact);
+	if (_compact) {
+		// LiteGram: 竖排时返回缩略图条的横向宽度。
+		return metrics.padding.left()
+			+ metrics.height
+			+ metrics.padding.right();
+	}
 	return metrics.padding.top() + metrics.height + metrics.padding.bottom();
 }
 
@@ -1197,11 +1212,15 @@ void GroupThumbs::paint(QPainter &p, int x, int y, int outerWidth) {
 	const auto progress = _waitingForAnimationStart
 		? 0.
 		: _animation.value(1.);
-	x += (_width / 2);
 	if (_compact) {
+		// LiteGram: 竖排，_width 是可用高度，当前项在纵向居中。
+		y += (_width / 2);
 		paintCompactBackground(p, x, y, progress);
+		x += ComputeMetrics(_compact).padding.left();
+	} else {
+		x += (_width / 2);
+		y += ComputeMetrics(_compact).padding.top();
 	}
-	y += ComputeMetrics(_compact).padding.top();
 	auto initedCurrentIndex = int(_items.size());
 	for (auto i = _cache.begin(); i != _cache.end();) {
 		const auto thumb = not_null{ i->second.get() };
@@ -1226,7 +1245,13 @@ void GroupThumbs::paint(QPainter &p, int x, int y, int outerWidth) {
 }
 
 ClickHandlerPtr GroupThumbs::getState(QPoint point) const {
-	point -= QPoint((_width / 2), ComputeMetrics(_compact).padding.top());
+	if (_compact) {
+		// LiteGram: 竖排，把坐标转成（纵向位置，横向位置）再交给缩略图判断。
+		const auto left = ComputeMetrics(_compact).padding.left();
+		point = QPoint(point.y() - (_width / 2), point.x() - left);
+	} else {
+		point -= QPoint((_width / 2), ComputeMetrics(_compact).padding.top());
+	}
 	for (const auto &cacheItem : _cache) {
 		const auto &thumb = cacheItem.second;
 		if (auto link = thumb->getState(point)) {
@@ -1259,11 +1284,11 @@ void GroupThumbs::countUpdatedRect() {
 		std::less<>(),
 		right)));
 	if (_compact) {
-		// 底色比缩略图宽出内边距，右侧还有计数。
+		// LiteGram: 竖排，底色上下比缩略图多出内边距。
 		const auto &padding = st::extrasViewerGroupPadding;
-		min -= padding.left();
-		max += padding.right() + CompactCounterWidth();
-		_updatedRect = QRect(min, 0, max - min, height());
+		min -= padding.top();
+		max += padding.bottom();
+		_updatedRect = QRect(0, (_width / 2) + min, height(), max - min);
 		return;
 	}
 	_updatedRect = QRect(
@@ -1288,12 +1313,13 @@ void GroupThumbs::paintCompactBackground(
 		left = std::min(left, thumb->currentLeft());
 		right = std::max(right, thumb->currentLeft() + thumb->currentWidth());
 	}
+	// LiteGram: 竖排，left/right 是纵向范围；不画计数文字。
 	const auto &padding = st::extrasViewerGroupPadding;
 	const auto rect = QRect(
-		x + left - padding.left(),
-		y,
-		right - left + padding.left() + padding.right(),
-		padding.top() + st::extrasViewerGroupHeight + padding.bottom());
+		x,
+		y + left - padding.top(),
+		padding.left() + st::extrasViewerGroupHeight + padding.right(),
+		right - left + padding.top() + padding.bottom());
 	const auto opacity = p.opacity();
 	{
 		auto hq = PainterHighQualityEnabler(p);
@@ -1302,16 +1328,6 @@ void GroupThumbs::paintCompactBackground(
 		p.setPen(Qt::NoPen);
 		p.setBrush(QColor(0, 0, 0));
 		p.drawRoundedRect(rect, radius, radius);
-	}
-	if (!_counter.isEmpty()) {
-		const auto &font = st::extrasViewerGroupCounterFont;
-		p.setOpacity(opacity * kCompactCounterOpacity);
-		p.setFont(font);
-		p.setPen(st::mediaviewControlFg);
-		p.drawText(
-			rect.x() + rect.width() + st::extrasViewerGroupCounterSkip,
-			rect.y() + (rect.height() - font->height) / 2 + font->ascent,
-			_counter);
 	}
 	p.setOpacity(opacity);
 }

@@ -357,6 +357,9 @@ void PlaybackControls::setTimestamps(std::vector<TimestampData> timestamps) {
 			this,
 			_st.timestamp);
 		_timestampLabel->show();
+		if (!_sideColumn.isEmpty()) {
+			resizeSideLayout(); // LiteGram: 竖排布局不显示章节名。
+		}
 	} else if (!hasLabels) {
 		_timestampLabel.destroy();
 	}
@@ -518,6 +521,10 @@ void PlaybackControls::setInFullScreen(bool inFullScreen) {
 }
 
 void PlaybackControls::resizeEvent(QResizeEvent *e) {
+	if (!_sideColumn.isEmpty()) {
+		resizeSideLayout();
+		return;
+	}
 	const auto textSkip = st::mediaviewPlayProgressSkip;
 	const auto textLeft = st::mediaviewPlayProgressLeft;
 	const auto textTop = st::mediaviewPlayProgressTop;
@@ -561,8 +568,95 @@ void PlaybackControls::resizeEvent(QResizeEvent *e) {
 	_volumeController->moveToLeft(left, st::mediaviewVolumeTop + (_volumeToggle->height() - _volumeController->height()) / 2);
 }
 
+void PlaybackControls::setSideLayout(QRect column, QRect bar) {
+	if (_sideColumn == column && _sideBar == bar) {
+		return;
+	}
+	_sideColumn = column;
+	_sideBar = bar;
+	const auto side = !_sideColumn.isEmpty();
+	// LiteGram: 竖排时音量条也竖着放在音量按钮下面。
+	_volumeController->setDirection(side
+		? Ui::ContinuousSlider::Direction::Vertical
+		: Ui::ContinuousSlider::Direction::Horizontal);
+	if (side) {
+		setMask(QRegion(_sideColumn) + QRegion(_sideBar));
+	} else {
+		clearMask();
+	}
+	resizeEvent(nullptr);
+	refreshFadeCache();
+	update();
+}
+
+QSize PlaybackControls::sideColumnSize() const {
+	const auto padding = st::extrasViewerSideControlsPadding;
+	const auto skip = st::extrasViewerSideControlsSkip;
+	auto width = _st.slider.seekSize.width();
+	auto height = st::extrasViewerSideVolumeHeight;
+	const auto add = [&](const QWidget *widget) {
+		width = std::max(width, widget->width());
+		height += skip + widget->height();
+	};
+	add(_playPauseResume.data());
+	add(_volumeToggle.data());
+	if (_speedToggle) {
+		add(_speedToggle.data());
+	}
+	add(_pictureInPicture.data());
+	add(_fullScreenToggle.data());
+	return QSize(width + 2 * padding, height + 2 * padding);
+}
+
+void PlaybackControls::resizeSideLayout() {
+	// LiteGram: 按钮在 _sideColumn 里自上而下竖排，进度条铺满 _sideBar。
+	const auto padding = st::extrasViewerSideControlsPadding;
+	const auto skip = st::extrasViewerSideControlsSkip;
+	const auto centerX = _sideColumn.x() + _sideColumn.width() / 2;
+	auto top = _sideColumn.y() + padding;
+	const auto place = [&](QWidget *widget) {
+		widget->move(centerX - widget->width() / 2, top);
+		top += widget->height() + skip;
+	};
+	place(_playPauseResume.data());
+	place(_volumeToggle.data());
+	_volumeController->resize(
+		_st.slider.seekSize.width(),
+		st::extrasViewerSideVolumeHeight);
+	place(_volumeController.data());
+	if (_speedToggle) {
+		place(_speedToggle.data());
+	}
+	place(_pictureInPicture.data());
+	place(_fullScreenToggle.data());
+
+	const auto barPadding = st::extrasViewerSideBarPadding;
+	_playbackSlider->resize(
+		std::max(_sideBar.width() - 2 * barPadding, 0),
+		_st.slider.seekSize.height());
+	_playbackSlider->move(
+		_sideBar.x() + barPadding,
+		_sideBar.y() + (_sideBar.height() - _playbackSlider->height()) / 2);
+
+	// 画面上不叠文字：时间、下载百分比和章节名移到遮罩外，不显示。
+	// 不用 hide()，因为淡入淡出结束时 showChildren() 会把它们重新显示。
+	const auto away = QPoint(-10000, -10000);
+	_playedAlready->move(away);
+	_toPlayLeft->move(away);
+	if (_downloadProgress) {
+		_downloadProgress->move(away);
+	}
+	if (_timestampLabel) {
+		_timestampLabel->move(away);
+	}
+}
+
 void PlaybackControls::updateDownloadProgressPosition() {
 	if (!_downloadProgress) {
+		return;
+	} else if (!_sideColumn.isEmpty()) {
+		// LiteGram: 竖排布局不显示下载百分比。
+		_downloadProgress->move(-10000, -10000);
 		return;
 	}
 	const auto left = _playPauseResume->x() + _playPauseResume->width();
@@ -588,6 +682,16 @@ void PlaybackControls::paintEvent(QPaintEvent *e) {
 	auto hq = PainterHighQualityEnabler(p);
 	p.setOpacity(_st.bgOpacity);
 	p.setPen(Qt::NoPen);
+	if (!_sideColumn.isEmpty()) {
+		// LiteGram: 竖排布局画两块半透明深色底：右侧按钮列和底部细进度条。
+		p.setBrush(QColor(0, 0, 0));
+		p.drawRoundedRect(_sideColumn, _st.radius, _st.radius);
+		if (!_sideBar.isEmpty()) {
+			const auto radius = _sideBar.height() / 2.;
+			p.drawRoundedRect(_sideBar, radius, radius);
+		}
+		return;
+	}
 	p.setBrush(_st.bg);
 	p.drawRoundedRect(rect(), _st.radius, _st.radius);
 }

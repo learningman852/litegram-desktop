@@ -92,6 +92,12 @@ public:
 	[[nodiscard]] bool hasMenu() const;
 	[[nodiscard]] bool dragging() const;
 
+	// LiteGram: 窗口内查看器的竖排布局。column 是右侧竖排按钮区域，
+	// bar 是底部细进度条区域，都是控件内坐标；控件只在这两块区域内绘制和响应鼠标。
+	// 传入空的 column 恢复原来的横排布局。
+	void setSideLayout(QRect column, QRect bar);
+	[[nodiscard]] QSize sideColumnSize() const;
+
 protected:
 	void resizeEvent(QResizeEvent *e) override;
 	void paintEvent(QPaintEvent *e) override;
@@ -112,6 +118,7 @@ private:
 	void setupTooltips();
 	void updateVolumeToggleIcon();
 	void updateDownloadProgressPosition();
+	void resizeSideLayout();
 
 	void updatePlayPauseResumeState(const Player::TrackState &state);
 	void updateTimeTexts(const Player::TrackState &state);
@@ -156,6 +163,8 @@ private:
 	int _currentTimestampIndex = -1;
 	std::unique_ptr<Player::SpeedController> _speedController;
 	std::unique_ptr<Ui::FadeAnimation> _fadeAnimation;
+	QRect _sideColumn;
+	QRect _sideBar;
 
 };
 

@@ -206,8 +206,9 @@ topicSwitcherEmptyHeight: 64px;
 extrasSectionCrossFadeShift: 24px;
 extrasInPlaceFadeDuration: 200;
 
-// 窗口内查看器：图片四周留白，给顶栏、翻页按钮和底部缩略图条让出位置。
-extrasViewerContentPadding: margins(92px, 66px, 92px, 122px);
+// 窗口内查看器：图片四周留白。顶部让出顶栏；左右和底部只留窄边，
+// 翻页按钮、竖排控制按钮和底部细进度条都浮在画面上（LiteGram）。
+extrasViewerContentPadding: margins(8px, 66px, 8px, 8px);
 
 // 窗口内查看器顶栏：左侧头像、名字和时间，右侧操作按钮自右向左排列。
 extrasViewerTopBarHeight: 64px;
@@ -232,10 +233,11 @@ extrasViewerNavSize: 48px;
 extrasViewerNavSkip: 20px;
 // 窗口内查看器的视频控制条固定在底部居中，与缩略图条的间距。
 extrasViewerControllerSkip: 10px;
-// 窗口内查看器的底部缩略图条：小方块圆角缩略图，当前项更宽并带描边。
-extrasViewerGroupHeight: 40px;
-extrasViewerGroupWidth: 40px;
-extrasViewerGroupWidthMax: 54px;
+// 窗口内查看器的缩略图条（LiteGram：竖排在窗口右侧）：方形圆角缩略图，当前项带描边。
+// Height 是横向宽度，Width/WidthMax 是纵向高度。
+extrasViewerGroupHeight: 52px;
+extrasViewerGroupWidth: 52px;
+extrasViewerGroupWidthMax: 52px;
 extrasViewerGroupSkip: 3px;
 extrasViewerGroupRadius: 8px;
 extrasViewerGroupPadding: margins(6px, 6px, 6px, 6px);
@@ -246,6 +248,14 @@ extrasViewerGroupOutlineSkip: 1px;
 extrasViewerGroupPlay: size(9px, 12px);
 extrasViewerGroupCounterFont: font(12px);
 extrasViewerGroupCounterSkip: 12px;
+// LiteGram: 窗口内查看器的竖排布局。缩略图条、控制按钮列与窗口边缘的间距；
+// 控制按钮列的内边距和按钮间距、竖排音量条长度；底部细进度条的高度和左右内边距。
+extrasViewerSideGap: 8px;
+extrasViewerSideControlsPadding: 4px;
+extrasViewerSideControlsSkip: 4px;
+extrasViewerSideVolumeHeight: 64px;
+extrasViewerSideBarHeight: 20px;
+extrasViewerSideBarPadding: 10px;
 
 // 视频控制条：经典查看器沿用官方的固定深色，窗口内查看器跟随主题配色。
 ExtrasViewerPlayback {

@@ -518,6 +518,12 @@ private:
 	void refreshClipControllerGeometry();
 	// 窗口内样式的左右留白随窗口宽度收窄，窄窗口下翻页按钮可以压在内容边缘。
 	[[nodiscard]] int lightboxSidePadding() const;
+	// LiteGram: 窗口内样式的缩略图条竖排在窗口右侧，画面只用它左边的区域。
+	// 返回画面区域的右边界（没有缩略图条或视频全屏时为整个宽度）。
+	[[nodiscard]] int lightboxContentRight() const;
+	// LiteGram: 底部按钮（投票、广告）的参照下边界和要让出的控制条高度。
+	[[nodiscard]] int controllerBottomEdge() const;
+	[[nodiscard]] int bottomControlsHeight() const;
 	// 窗口内顶栏放不下时收起部分媒体操作按钮。
 	void collapseTopBarActions();
 	// 窗口内样式的视频控制条浮在查看器底部，不占用内容下方的空间。

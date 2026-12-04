@@ -493,20 +493,40 @@ void OverlayWidget::refreshClipControllerGeometry() {
 			? st::mediaviewTimestampLabelHeight
 			: 0);
 	if (controllerOverContent()) {
-		// 固定在查看器底部居中，不随视频尺寸和位置移动；有缩略图条时排在它上方。
-		const auto controllerWidth = std::min(
-			st::mediaviewControllerSize.width(),
-			width() - 2 * st::extrasViewerNavSkip);
-		const auto bottom = _groupThumbs
-			? (_groupThumbsTop - st::extrasViewerControllerSkip)
-			: (height() - st::extrasViewerGroupBottom);
-		_streamed->controls->resize(controllerWidth, controllerHeight);
-		_streamed->controls->move(
-			(width() - controllerWidth) / 2,
-			bottom - controllerHeight);
-		Ui::SendPendingMoveResizeEvents(_streamed->controls.get());
+		// LiteGram: 播放、音量、倍速、画中画、全屏按钮竖排在画面右侧
+		// （右侧缩略图条的左边），进度条是画面底部的一条细条，都浮在画面上。
+		// 控件的几何覆盖这两块区域的外接矩形，但只在两块区域内绘制和响应鼠标。
+		const auto controls = _streamed->controls.get();
+		const auto gap = st::extrasViewerSideGap;
+		const auto column = controls->sideColumnSize();
+		const auto contentRight = lightboxContentRight();
+		const auto top = _minUsedTop
+			+ ExtrasFeatures::MediaViewer::topBarHeight()
+			+ gap;
+		const auto barHeight = st::extrasViewerSideBarHeight;
+		const auto bar = QRect(
+			gap,
+			height() - gap - barHeight,
+			std::max(contentRight - 2 * gap, 0),
+			barHeight);
+		const auto available = bar.y() - gap - top;
+		const auto columnRect = QRect(
+			contentRight - gap - column.width(),
+			top + std::max((available - column.height()) / 2, 0),
+			column.width(),
+			column.height());
+		const auto outer = columnRect.united(bar);
+		controls->setGeometry(outer);
+		controls->setSideLayout(
+			columnRect.translated(-outer.topLeft()),
+			bar.translated(-outer.topLeft()));
+		Ui::SendPendingMoveResizeEvents(controls);
+		// 右侧翻页按钮要让到按钮列左边。
+		updateNavigationControlsGeometry();
 		return;
 	}
+	// LiteGram: 其它情况（经典查看器、视频全屏）恢复横排控制条。
+	_streamed->controls->setSideLayout(QRect(), QRect());
 	const auto controllerWidth = std::min(
 		st::mediaviewControllerSize.width(),
 		width() - 2 * skip);
@@ -520,10 +540,32 @@ void OverlayWidget::refreshClipControllerGeometry() {
 }
 
 int OverlayWidget::lightboxSidePadding() const {
-	return std::clamp(
-		width() / 9,
-		st::extrasViewerNavSkip,
-		st::extrasViewerContentPadding.left());
+	// LiteGram: 画面尽量铺满，左右只留窄边，翻页按钮浮在画面上。
+	return st::extrasViewerContentPadding.left();
+}
+
+int OverlayWidget::lightboxContentRight() const {
+	if (!lightboxStyle() || _fullScreenVideo || !_groupThumbs) {
+		return width();
+	}
+	return std::max(_groupThumbsLeft, width() / 2);
+}
+
+int OverlayWidget::controllerBottomEdge() const {
+	// LiteGram: 窗口内样式的缩略图条在右侧，不占底部。
+	return (_groupThumbs && !_fullScreenVideo && !lightboxStyle())
+		? _groupThumbsTop
+		: height();
+}
+
+int OverlayWidget::bottomControlsHeight() const {
+	if (!_streamed || !_streamed->controls) {
+		return 0;
+	}
+	// LiteGram: 竖排布局下底部只有细进度条。
+	return controllerOverContent()
+		? (st::extrasViewerSideBarHeight + st::extrasViewerSideGap)
+		: _streamed->controls->height();
 }
 
 void OverlayWidget::collapseTopBarActions() {
@@ -566,8 +608,13 @@ bool OverlayWidget::pointerOverController() const {
 		return false;
 	}
 	const auto controls = _streamed->controls.get();
+	const auto local = controls->mapFromGlobal(QCursor::pos());
+	// LiteGram: 竖排布局的控件带遮罩，只有按钮列和进度条算在控制条上。
+	const auto mask = controls->mask();
 	return controls->isVisible()
-		&& controls->rect().contains(controls->mapFromGlobal(QCursor::pos()));
+		&& (mask.isEmpty()
+			? controls->rect().contains(local)
+			: mask.contains(local));
 }
 
 void OverlayWidget::playbackControlsPlay() {

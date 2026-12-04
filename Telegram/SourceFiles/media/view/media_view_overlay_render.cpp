@@ -334,11 +334,39 @@ void OverlayWidget::resizeCenteredControls() {
 		st::msgMinWidth
 		+ st::mediaviewCaptionPadding.left()
 		+ st::mediaviewCaptionPadding.right());
-	_groupThumbsLeft = (width() - _groupThumbsAvailableWidth) / 2;
-	refreshGroupThumbs();
-	_groupThumbsTop = _groupThumbs ? (height() - _groupThumbs->height()) : 0;
+	const auto wasContentRight = lightboxContentRight();
+	if (lightboxStyle()) {
+		// LiteGram: 缩略图条竖排在窗口右侧，从顶栏下方到窗口底部，可用长度是高度。
+		const auto gap = st::extrasViewerSideGap;
+		const auto &padding = st::extrasViewerGroupPadding;
+		const auto columnWidth = padding.left()
+			+ st::extrasViewerGroupHeight
+			+ padding.right();
+		_groupThumbsTop = _minUsedTop
+			+ ExtrasFeatures::MediaViewer::topBarHeight()
+			+ gap;
+		_groupThumbsLeft = width() - gap - columnWidth;
+		_groupThumbsAvailableWidth = std::max(
+			height() - _groupThumbsTop - gap,
+			st::extrasViewerGroupWidthMax);
+		refreshGroupThumbs();
+	} else {
+		_groupThumbsLeft = (width() - _groupThumbsAvailableWidth) / 2;
+		refreshGroupThumbs();
+		_groupThumbsTop = _groupThumbs
+			? (height() - _groupThumbs->height())
+			: 0;
+	}
 
 	refreshClipControllerGeometry();
+	if (lightboxStyle()) {
+		// LiteGram: 缩略图条出现或消失时画面区域变了，重新排版画面和翻页按钮。
+		updateNavigationControlsGeometry();
+		if (lightboxContentRight() != wasContentRight) {
+			resizeContentByScreenSize();
+			update();
+		}
+	}
 	refreshSponsoredButtonGeometry();
 	refreshVoteButton();
 	refreshPollVotersWidget();
@@ -442,9 +470,7 @@ void OverlayWidget::refreshSponsoredButtonGeometry() {
 	if (!_sponsoredButton) {
 		return;
 	}
-	const auto controllerBottom = (_groupThumbs && !_fullScreenVideo)
-		? _groupThumbsTop
-		: height();
+	const auto controllerBottom = controllerBottomEdge(); // LiteGram
 	const auto captionRect = captionGeometry();
 	_sponsoredButton->resize(
 		captionRect.width(),
@@ -453,7 +479,7 @@ void OverlayWidget::refreshSponsoredButtonGeometry() {
 		(width() - captionRect.width()) / 2,
 		(controllerBottom // Duplicated in recountSkipTop().
 			- ((_streamed && _streamed->controls)
-				? (_streamed->controls->height()
+				? (bottomControlsHeight()
 					+ st::mediaviewCaptionPadding.bottom())
 				: 0)
 			- _sponsoredButton->height()
@@ -543,14 +569,12 @@ void OverlayWidget::refreshVoteButtonGeometry() {
 	if (!_voteButton) {
 		return;
 	}
-	const auto controllerBottom = (_groupThumbs && !_fullScreenVideo)
-		? _groupThumbsTop
-		: height();
+	const auto controllerBottom = controllerBottomEdge(); // LiteGram
 	_voteButton->moveToLeft(
 		(width() - _voteButton->width()) / 2,
 		controllerBottom
 			- ((_streamed && _streamed->controls)
-				? (_streamed->controls->height()
+				? (bottomControlsHeight()
 					+ st::mediaviewCaptionPadding.bottom())
 				: 0)
 			- _voteButton->height()
@@ -634,14 +658,12 @@ void OverlayWidget::refreshPollVotersWidgetGeometry() {
 	if (!_pollVotersWidget) {
 		return;
 	}
-	const auto controllerBottom = (_groupThumbs && !_fullScreenVideo)
-		? _groupThumbsTop
-		: height();
+	const auto controllerBottom = controllerBottomEdge(); // LiteGram
 	_pollVotersWidget->moveToLeft(
 		(width() - _pollVotersWidget->width()) / 2,
 		controllerBottom
 			- ((_streamed && _streamed->controls)
-				? (_streamed->controls->height()
+				? (bottomControlsHeight()
 					+ st::mediaviewCaptionPadding.bottom())
 				: 0)
 			- _pollVotersWidget->height()
@@ -1021,12 +1043,19 @@ void OverlayWidget::paint(not_null<Renderer*> renderer) {
 			renderer->paintCaption(captionGeometry(), opacity);
 		}
 		if (_groupThumbs) {
+			// LiteGram: 窗口内样式的缩略图条是右侧竖条。
 			renderer->paintGroupThumbs(
-				QRect(
-					_groupThumbsLeft,
-					_groupThumbsTop,
-					width() - 2 * _groupThumbsLeft,
-					_groupThumbs->height()),
+				(lightboxStyle()
+					? QRect(
+						_groupThumbsLeft,
+						_groupThumbsTop,
+						_groupThumbs->height(),
+						_groupThumbsAvailableWidth)
+					: QRect(
+						_groupThumbsLeft,
+						_groupThumbsTop,
+						width() - 2 * _groupThumbsLeft,
+						_groupThumbs->height())),
 				opacity);
 		}
 	}

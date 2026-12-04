@@ -601,7 +601,7 @@ void OverlayWidget::zoomReset() {
 		_x = int(base::SafeRound(_x / (-z + 1)));
 		_y = int(base::SafeRound(_y / (-z + 1)));
 	}
-	_x += width() / 2;
+	_x += lightboxContentRight() / 2; // LiteGram: 画面区域的中心。
 	_y += _availableHeight / 2;
 	update();
 	zoomUpdate(newZoom);
@@ -844,7 +844,12 @@ void OverlayWidget::handleWheelEvent(not_null<QWheelEvent*> e) {
 		&& (_photo || (_document
 			&& (_document->isImage() || _document->isVideoFile())))
 		&& ExtrasSettings::getInstance().mediaViewerWheelZoom();
-	const auto zoom = (ctrl != swap);
+	// LiteGram: 在右侧竖排缩略图条上滚动滚轮总是切换上一个/下一个媒体。
+	const auto overThumbs = lightboxStyle()
+		&& _groupThumbs
+		&& _groupThumbsRect.contains(
+			_widget->mapFromGlobal(e->globalPosition().toPoint()));
+	const auto zoom = !overThumbs && (ctrl != swap);
 	if (!acceptForJump && !(ctrl && zoom)) {
 		_verticalWheelDelta = 0;
 		return;
@@ -972,7 +977,9 @@ void OverlayWidget::setZoomLevel(
 	const auto contentSize = videoShown()
 		? style::ConvertScale(videoSize())
 		: QSize(_width, _height);
-	const auto anchorX = anchor ? float64(anchor->x()) : (width() / 2.);
+	const auto anchorX = anchor
+		? float64(anchor->x())
+		: (lightboxContentRight() / 2.); // LiteGram
 	const auto anchorY = anchor
 		? float64(anchor->y())
 		: (_availableHeight / 2.);
@@ -1141,7 +1148,7 @@ bool OverlayWidget::handleDoubleClick(
 }
 
 QRect OverlayWidget::snapLimits() const {
-	const auto centerX = (width() - _w) / 2;
+	const auto centerX = (lightboxContentRight() - _w) / 2; // LiteGram
 	const auto centerY = _fullScreenVideo
 		? (_minUsedTop + (_maxUsedHeight - _h) / 2)
 		: (_skipTop + (_availableHeight - _h) / 2);
@@ -1731,6 +1738,10 @@ void OverlayWidget::handleMouseRelease(
 			&& position.y() > (lightboxStyle()
 				? (_minUsedTop + ExtrasFeatures::MediaViewer::topBarHeight())
 				: st::mediaviewTitleButton.height)
+			// LiteGram: 点在右侧缩略图条的空白处不关闭查看器。
+			&& !(lightboxStyle()
+				&& _groupThumbs
+				&& _groupThumbsRect.contains(position))
 			&& (position - _lastAction).manhattanLength()
 				>= st::mediaviewDeltaFromLastAction) {
 			if (_recognition.hasSelection()) {
