@@ -17,6 +17,10 @@
 
 <br>
 
+> **LiteGram**：本仓库是基于 AstraGram 的 Windows x64 便携版，每次推送 main 都会自动编译并发布到
+> [Releases](https://github.com/learningman852/litegram-desktop/releases)（`LiteGram-Desktop-x64.zip`）。
+> 现在可以在设置里点「检查更新」直接更新到最新版，程序会自动重启，登录数据和设置会保留；更新只来自本仓库的 Releases。
+
 AstraGram 是适用于 Windows、Linux 和 macOS 的桌面客户端，在
 [Telegram Desktop](https://github.com/telegramdesktop/tdesktop) 的基础上，沿用
 [AyuGram](https://github.com/AyuGram/AyuGramDesktop) 和

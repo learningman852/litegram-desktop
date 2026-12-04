@@ -22,6 +22,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "core/update_unpack.h"
 #include "core/update_verify.h"
 #include "core/version.h"
+#include "extras/features/litegram_update/litegram_update.h"
 #include "data/data_channel.h"
 #include "data/data_session.h"
 #include "mainwindow.h"
@@ -1700,6 +1701,17 @@ void Updater::stop() {
 }
 
 void Updater::start(bool forceWait, bool manual) {
+	// LiteGram: the Windows portable build updates only from our own
+	// GitHub Releases. Every start() (settings button, startup, MTP) is
+	// redirected, so nothing is ever fetched from AstraGram / Telegram.
+	if (LiteGramUpdate::Enabled()) {
+		if (manual) {
+			LiteGramUpdate::CheckNow();
+		} else {
+			LiteGramUpdate::ScheduleAutoCheck();
+		}
+		return;
+	}
 	if (cExeName().isEmpty()) {
 		return;
 	}
@@ -2152,6 +2164,10 @@ namespace {
 } // namespace
 
 bool checkReadyUpdate() {
+	// LiteGram: never install an old AstraGram package kept in tupdates.
+	if (LiteGramUpdate::Enabled()) {
+		return false;
+	}
 #ifndef TDESKTOP_DISABLE_AUTOUPDATE
 	return CheckKeptUpdatePackage();
 #else // !TDESKTOP_DISABLE_AUTOUPDATE

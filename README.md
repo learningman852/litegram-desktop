@@ -17,6 +17,11 @@
 
 <br>
 
+> **LiteGram**: this repository is a Windows x64 portable build based on AstraGram. Every push to main is built and published to
+> [Releases](https://github.com/learningman852/litegram-desktop/releases) (`LiteGram-Desktop-x64.zip`).
+> You can now click "Check for updates" in Settings to update in place; the app restarts and your login data and settings are kept.
+> 现在可以在设置里点「检查更新」直接更新，数据会保留。
+
 AstraGram is a desktop client for Windows, Linux, and macOS, built on
 [Telegram Desktop](https://github.com/telegramdesktop/tdesktop) by way of
 [AyuGram](https://github.com/AyuGram/AyuGramDesktop) and

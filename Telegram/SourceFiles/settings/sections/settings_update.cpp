@@ -7,6 +7,7 @@
 #include "core/launcher.h"
 #include "core/update_channel.h"
 #include "core/update_checker.h"
+#include "extras/features/litegram_update/litegram_update.h"
 #include "lang/lang_keys.h"
 #include "settings/settings_builder.h"
 #include "settings/settings_common_session.h"
@@ -27,8 +28,56 @@ namespace Settings {
 
 using namespace Builder;
 
+namespace {
+
+// LiteGram: status line under the button, version text when idle.
+[[nodiscard]] rpl::producer<QString> LiteGramStatusText() {
+	const auto version = tr::lng_settings_current_version(
+		tr::now,
+		lt_version,
+		currentVersionText());
+	return LiteGramUpdate::StatusValue(
+	) | rpl::map([=](const QString &status) {
+		return status.isEmpty() ? version : status;
+	});
+}
+
+// LiteGram: only "check for updates" is left; the auto-update and beta
+// toggles of the original updater are hidden (auto check is always on).
+void BuildLiteGramUpdateSection(SectionBuilder &builder) {
+	builder.addSkip();
+	builder.addButton({
+		.id = u"main/updates/check_update"_q,
+		.altIds = { u"advanced/check_update"_q },
+		.title = tr::lng_settings_check_now(),
+		.st = &st::settingsButtonNoIcon,
+		.onClick = [] {
+			LiteGramUpdate::CheckNow();
+		},
+		.keywords = { u"check"_q, u"update"_q, u"version"_q },
+	});
+	builder.add([=](const WidgetContext &ctx) {
+		auto label = object_ptr<Ui::FlatLabel>(
+			ctx.container,
+			LiteGramStatusText(),
+			st::settingsCardHint);
+		label->setObjectName(u"about-update-status"_q);
+		return SectionBuilder::WidgetToAdd{
+			.widget = std::move(label),
+			.margin = st::settingsCardHintPadding,
+		};
+	});
+	builder.addSkip();
+}
+
+} // namespace
+
 void BuildUpdateSection(SectionBuilder &builder) {
 	if (!HasUpdate()) {
+		return;
+	}
+	if (LiteGramUpdate::Enabled()) {
+		BuildLiteGramUpdateSection(builder);
 		return;
 	}
 	const auto container = builder.container();
@@ -257,11 +306,35 @@ void BuildUpdateSection(SectionBuilder &builder) {
 }
 
 bool HasUpdate() {
-	return !Core::UpdaterDisabled();
+	// LiteGram: our updater works even if the original one is disabled.
+	return LiteGramUpdate::Enabled() || !Core::UpdaterDisabled();
 }
 
 void SetupUpdate(not_null<Ui::VerticalLayout*> container) {
 	if (!HasUpdate()) {
+		return;
+	}
+	if (LiteGramUpdate::Enabled()) {
+		// LiteGram: same as BuildLiteGramUpdateSection, old-style layout.
+		const auto raw = container.get();
+		const auto check = container->add(object_ptr<Settings::RowButton>(
+			raw,
+			tr::lng_settings_check_now(),
+			Ui::DialogButtonStyle(raw, st::settingsButtonNoIcon)));
+		check->addClickHandler([] {
+			LiteGramUpdate::CheckNow();
+		});
+		const auto label = container->add(
+			object_ptr<Ui::FlatLabel>(
+				raw,
+				LiteGramStatusText(),
+				st::settingsUpdateState),
+			QMargins(
+				st::boxRowPadding.left(),
+				0,
+				st::boxRowPadding.right(),
+				st::boxLittleSkip));
+		label->setAttribute(Qt::WA_TransparentForMouseEvents);
 		return;
 	}
 

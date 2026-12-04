@@ -70,6 +70,17 @@ jobs:
           if %ERRORLEVEL% GEQ 8 exit /b %ERRORLEVEL%
           exit /b 0
 
+      # LiteGram：把提交 sha 写进程序，设置里的「检查更新」用它和 Releases 的 tag 比较。
+      # 只有 litegram_update.cpp 引用这个头文件，换提交只重编这一个文件，不影响 ccache。
+      - name: Write LiteGram build sha.
+        shell: bash
+        working-directory: ${{ env.SHORT_WORKSPACE }}
+        run: |
+          set -euo pipefail
+          header=Telegram/SourceFiles/extras/features/litegram_update/litegram_build_sha.h
+          printf '#pragma once\n#define LITEGRAM_BUILD_SHA "%s"\n' "$GITHUB_SHA" > "$header"
+          cat "$header"
+
       - name: Set up MSVC.
         uses: ilammy/msvc-dev-cmd@v1
         with:
@@ -300,7 +311,8 @@ jobs:
             - 幽灵模式：默认关闭，可在设置里或侧边栏开关一键开启（不发已读、不发在线、不发正在输入）。
             - 消息过滤：在「正则过滤」里启用并添加关键词/正则表达式，命中的消息会被隐藏。
 
-            自动检查更新默认关闭（AstraGram 的更新源会把程序换回原版 AstraGram，请勿手动开启）。
+            **更新**：在 设置 → 关于 里点「检查更新」即可直接更新到最新版，程序会自动重启，登录数据和设置会保留。启动约 30 秒后也会静默检查一次，有新版本时询问是否更新。
+            （更新只来自本仓库的 Releases，不会再被换回原版 AstraGram。）
             窗口标题显示 LiteGram。
 
             源码提交：${{ github.sha }}

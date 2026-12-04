@@ -422,6 +422,8 @@ set(extras_files
         extras/features/filters/filters_utils.h
         extras/features/ai_ads/ai_ads.cpp
         extras/features/ai_ads/ai_ads.h
+        extras/features/litegram_update/litegram_update.cpp
+        extras/features/litegram_update/litegram_update.h
         extras/features/chat_filters/local_rules.cpp
         extras/features/chat_filters/local_rules.h
         extras/ui/boxes/chat_filter_rules.cpp
