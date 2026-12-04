@@ -584,6 +584,16 @@ void PlaybackControls::setSideLayout(QRect column, QRect bar) {
 	} else {
 		clearMask();
 	}
+	// LiteGram: 底部细进度条分三段——已播放用主色（样式里的 activeFg），
+	// 已缓存未播放用半透明白，未缓存用更暗的底色。缓存进度来自
+	// PlaybackProgress 的 availableTill（streaming 的 receivedTill
+	// 和本地已下载比例取较大者），经 setValue(value, receivedTill) 传入。
+	_playbackSlider->setColorOverrides(side
+		? Ui::MediaSlider::ColorOverrides{
+			.inactiveFg = QColor(255, 255, 255, 31),
+			.receivedTillFg = QColor(255, 255, 255, 115),
+		}
+		: Ui::MediaSlider::ColorOverrides());
 	resizeEvent(nullptr);
 	refreshFadeCache();
 	update();

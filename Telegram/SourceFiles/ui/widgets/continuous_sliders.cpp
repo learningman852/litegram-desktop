@@ -399,7 +399,9 @@ void MediaSlider::paintEvent(QPaintEvent *e) {
 		: _overrides.activeFg
 		? QBrush(*_overrides.activeFg)
 		: anim::brush(_st.activeFg, _st.activeFgOver, over);
-	const auto receivedTillFg = _st.receivedTillFg;
+	const auto receivedTillFg = _overrides.receivedTillFg
+		? QBrush(*_overrides.receivedTillFg)
+		: _st.receivedTillFg->b;
 	const auto inactiveFg = disabled
 		? _st.inactiveFgDisabled
 		: _overrides.inactiveFg

@@ -159,6 +159,7 @@ public:
 		std::optional<QColor> seekBorder;
 		std::optional<QColor> inactiveFg;
 		std::optional<QColor> inactiveBorder;
+		std::optional<QColor> receivedTillFg; // LiteGram: buffered segment.
 	};
 
 	MediaSlider(QWidget *parent, const style::MediaSlider &st);
