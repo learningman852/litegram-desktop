@@ -33,6 +33,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "history/view/history_view_group_call_bar.h" // UserpicInRow.
 #include "history/view/history_view_reply.h"
 #include "history/view/history_view_rich_quote.h"
+#include "history/view/history_view_service_message.h" // LiteGram: collapsed pill.
 #include "history/view/history_view_transcribe_button.h"
 #include "history/view/history_view_summary_header.h"
 #include "history/view/history_view_view_button.h" // ViewButton.
@@ -1923,6 +1924,16 @@ void Message::draw(Painter &p, const PaintContext &context) const {
 	}
 
 	if (isHidden()) {
+		// LiteGram: a collapsed message keeps a clickable service pill.
+		if (const auto text = liteGramCollapsedText()) {
+			ServiceMessagePainter::PaintDate(
+				p,
+				context.st,
+				*text,
+				marginTop(),
+				width(),
+				(delegate()->elementChatMode() == ElementChatMode::Wide));
+		}
 		return;
 	}
 
@@ -4169,6 +4180,29 @@ TextState Message::textState(
 
 	auto g = countGeometry();
 	if (g.width() < 1 || isHidden()) {
+		// LiteGram: clicking the collapsed placeholder expands it.
+		if (isHidden()) {
+			if (const auto height = liteGramCollapsedHeight()) {
+				const auto top = marginTop();
+				if (point.y() >= top && point.y() < top + height) {
+					if (!_liteGramExpandLink) {
+						const auto itemId = item->fullId();
+						const auto weak = base::make_weak(
+							&item->history()->session());
+						_liteGramExpandLink = std::make_shared<
+							LambdaClickHandler>([=](ClickContext) {
+							if (const auto strong = weak.get()) {
+								if (const auto found = strong->data().message(
+										itemId)) {
+									FiltersController::expandCollapsed(found);
+								}
+							}
+						});
+					}
+					result.link = _liteGramExpandLink;
+				}
+			}
+		}
 		return result;
 	}
 
@@ -6905,9 +6939,28 @@ Ui::BubbleRounding Message::countBubbleRounding() const {
 	return countBubbleRounding(countMessageRounding());
 }
 
+std::optional<QString> Message::liteGramCollapsedText() const {
+	if (isHiddenByGroup() || ExtrasFeatures::MessageShot::isTakingShot()) {
+		return std::nullopt;
+	}
+	return FiltersController::collapsedText(data());
+}
+
+int Message::liteGramCollapsedHeight() const {
+	if (!liteGramCollapsedText()) {
+		return 0;
+	}
+	return st::msgServiceMargin.top()
+		+ st::msgServicePadding.top()
+		+ st::msgServiceFont->height
+		+ st::msgServicePadding.bottom()
+		+ st::msgServiceMargin.bottom();
+}
+
 int Message::resizeContentGetHeight(int newWidth) {
 	if (isHidden()) {
-		return marginTop() + marginBottom();
+		// LiteGram: collapsed messages keep a one-line placeholder.
+		return marginTop() + marginBottom() + liteGramCollapsedHeight();
 	} else if (newWidth < st::msgMinWidth) {
 		return height();
 	}

@@ -122,6 +122,7 @@ Network &network() {
 }
 
 std::atomic<bool> EnabledFlag = false;
+std::atomic<bool> CollapseFlag = false; // LiteGram
 bool ConfigLoaded = false;
 
 rpl::event_stream<> &configStream() {
@@ -827,6 +828,7 @@ Config config() {
 		result.threshold = 0.7;
 	}
 	EnabledFlag = result.enabled;
+	CollapseFlag = (result.action == u"collapse"_q); // LiteGram
 	ConfigLoaded = true;
 	return result;
 }
@@ -843,6 +845,7 @@ void setConfig(const Config &value) {
 	j["threshold"] = value.threshold;
 	ExtrasSettings::getInstance().setAiAds(std::move(j));
 	EnabledFlag = value.enabled;
+	CollapseFlag = (value.action == u"collapse"_q); // LiteGram
 	ConfigLoaded = true;
 	if (!value.enabled) {
 		auto &n = network();
@@ -861,6 +864,14 @@ bool enabled() {
 		(void)config();
 	}
 	return EnabledFlag.load();
+}
+
+bool collapseAds() {
+	if (!ConfigLoaded
+		&& QThread::currentThread() == QCoreApplication::instance()->thread()) {
+		(void)config();
+	}
+	return CollapseFlag.load();
 }
 
 bool isHiddenAd(not_null<HistoryItem*> item) {

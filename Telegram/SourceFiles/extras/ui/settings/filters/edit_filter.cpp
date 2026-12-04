@@ -172,7 +172,8 @@ void RegexEditBuilder(
 	// 仅在存在指定会话上下文时允许配置是否共享，无会话时（全局设置）天然为共享过滤器。
 	Ui::SettingsToggle *sharedToggle = nullptr;
 	if (effectiveDialogId.has_value()) {
-		const auto initialIsShared = isNew ? false : !data.dialogId.has_value();
+		// LiteGram: new rules are shared (all groups and channels) by default.
+		const auto initialIsShared = isNew ? true : !data.dialogId.has_value();
 		sharedToggle = box->addRow(
 			object_ptr<Ui::SettingsToggle>(
 				box,
@@ -183,7 +184,7 @@ void RegexEditBuilder(
 
 	regexValue->setText(QString::fromStdString(data.text));
 
-	auto saveAndClose = [=, id = data.id]
+	auto saveAndClose = [=, id = data.id, collapse = data.collapse, isRegex = data.regex]
 	{
 		const auto text = regexValue->getTextWithTags().text;
 		if (text.isEmpty()) {
@@ -191,7 +192,9 @@ void RegexEditBuilder(
 		}
 
 		std::string error;
-		if (!validateRegex(icu::UnicodeString::fromUTF8(text.toStdString()), error)) {
+		// LiteGram: plain keywords are matched literally, no validation.
+		if (isRegex
+			&& !validateRegex(icu::UnicodeString::fromUTF8(text.toStdString()), error)) {
 			errorText->entity()->setText(QString::fromStdString(error));
 			errorText->show(anim::type::normal);
 			return;
@@ -202,6 +205,8 @@ void RegexEditBuilder(
 		newFilter.enabled = enabled->checked();
 		newFilter.caseInsensitive = caseInsensitive->checked();
 		newFilter.reversed = reversed->checked();
+		newFilter.collapse = collapse; // LiteGram
+		newFilter.regex = isRegex; // LiteGram
 
 		// 根据开关显式状态赋值 dialogId，非共享且有上下文时绑定具体对话。
 		const auto isShared = sharedToggle ? sharedToggle->checked() : true;

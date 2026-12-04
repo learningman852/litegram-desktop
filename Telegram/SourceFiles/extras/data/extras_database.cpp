@@ -53,7 +53,11 @@ auto storage = make_storage(
 		make_column("enabled", &RegexFilter::enabled),
 		make_column("reversed", &RegexFilter::reversed),
 		make_column("caseInsensitive", &RegexFilter::caseInsensitive),
-		make_column("dialogId", &RegexFilter::dialogId)
+		make_column("dialogId", &RegexFilter::dialogId),
+		// LiteGram: new columns carry defaults so sync_schema() adds them
+		// with ALTER TABLE and keeps existing rules.
+		make_column("collapse", &RegexFilter::collapse, default_value(false)),
+		make_column("regex", &RegexFilter::regex, default_value(true))
 	),
 	make_table<RegexFilterGlobalExclusion>(
 		"RegexFilterGlobalExclusion",
@@ -336,7 +340,9 @@ void updateRegexFilter(const RegexFilter &filter) {
 				c(&RegexFilter::enabled) = filter.enabled,
 				c(&RegexFilter::reversed) = filter.reversed,
 				c(&RegexFilter::caseInsensitive) = filter.caseInsensitive,
-				c(&RegexFilter::dialogId) = filter.dialogId
+				c(&RegexFilter::dialogId) = filter.dialogId,
+				c(&RegexFilter::collapse) = filter.collapse, // LiteGram
+				c(&RegexFilter::regex) = filter.regex // LiteGram
 			),
 			where(c(&RegexFilter::id) == filter.id)
 		);

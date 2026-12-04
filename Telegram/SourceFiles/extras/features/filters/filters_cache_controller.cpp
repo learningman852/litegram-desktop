@@ -31,8 +31,24 @@ rpl::producer<> updates() {
 
 std::shared_ptr<const Cache> cache;
 
-std::unordered_map<long long, std::unordered_map<int64, bool>> filteredMessages;
+std::unordered_map<
+	long long,
+	std::unordered_map<int64, FiltersController::FilterVerdict>> filteredMessages;
 std::unordered_set<BareId> dialogsWithHiddenBlockedMessages; // purely for show / hide filtered messages
+
+// LiteGram: quote every ASCII punctuation character for ICU.
+QString EscapeLiteral(const QString &text) {
+	auto result = QString();
+	result.reserve(text.size() * 2);
+	for (const auto ch : text) {
+		const auto code = ch.unicode();
+		if (code < 128 && !ch.isLetterOrNumber() && !ch.isSpace()) {
+			result.append(QChar('\\'));
+		}
+		result.append(ch);
+	}
+	return result;
+}
 
 std::shared_ptr<const Cache> buildCache() {
 	const auto filters = Database::getAllRegexFilters();
@@ -49,25 +65,41 @@ std::shared_ptr<const Cache> buildCache() {
 		int flags = UREGEX_MULTILINE;
 		if (filter.caseInsensitive) flags |= UREGEX_CASE_INSENSITIVE;
 
+		// LiteGram: plain keywords ("正则" unchecked) are escaped here,
+		// so the stored text stays exactly what the user typed.
+		auto source = QString::fromStdString(filter.text);
+		if (!filter.regex) {
+			source = EscapeLiteral(source);
+		}
+
 		auto status = U_ZERO_ERROR;
-		auto pattern = icu::RegexPattern::compile(icu::UnicodeString::fromUTF8(filter.text), flags, status);
+		const auto utf8 = source.toStdString();
+		auto pattern = icu::RegexPattern::compile(
+			icu::UnicodeString::fromUTF8(utf8),
+			flags,
+			status);
 
 		if (!pattern) {
 			continue;
 		}
+		if (U_FAILURE(status)) {
+			delete pattern;
+			continue;
+		}
 
+		auto reversible = ReversiblePattern{
+			.pattern = std::shared_ptr<icu::RegexPattern>(pattern),
+			.reversed = filter.reversed,
+			.collapse = filter.collapse,
+			.label = QString::fromStdString(filter.text),
+		};
 		if (filter.dialogId.has_value()) {
-			byDialogId[filter.dialogId.value()].push_back({
-				std::shared_ptr<icu::RegexPattern>(pattern),
-				filter.reversed,
-			});
+			byDialogId[filter.dialogId.value()].push_back(
+				std::move(reversible));
 		} else {
 			shared.push_back({
 				filter.id,
-				{
-					std::shared_ptr<icu::RegexPattern>(pattern),
-					filter.reversed,
-				},
+				std::move(reversible),
 			});
 		}
 	}
@@ -135,7 +167,8 @@ std::shared_ptr<const Cache> snapshot() {
 	return cache;
 }
 
-std::optional<bool> isFiltered(not_null<HistoryItem*> item) {
+std::optional<FiltersController::FilterVerdict> isFiltered(
+		not_null<HistoryItem*> item) {
 	std::lock_guard lock(filteredMessagesMutex);
 	auto dialogIt = filteredMessages.find(item->history()->peer->id.value);
 
@@ -161,7 +194,7 @@ bool hasFilteredMessages(not_null<PeerData*> peer) {
 		return false;
 	}
 	for (const auto &entry : dialogIt->second) {
-		if (entry.second) {
+		if (entry.second.filtered) {
 			return true;
 		}
 	}
@@ -176,7 +209,7 @@ void putHiddenBlockedMessage(not_null<HistoryItem*> item) {
 void putFiltered(
 		not_null<HistoryItem*> item,
 		const Data::Group *group,
-		bool res,
+		const FiltersController::FilterVerdict &res,
 		const std::shared_ptr<const Cache> &matchedCache) {
 	std::lock_guard cacheLock(cacheMutex);
 	if (cache != matchedCache) {
@@ -185,9 +218,10 @@ void putFiltered(
 
 	std::lock_guard filteredLock(filteredMessagesMutex);
 	filteredMessages[item->history()->peer->id.value][item->id.bare] = res;
-	if (group && res) {
+	if (group && res.filtered) {
+		// LiteGram: the whole album shares one verdict (hide or collapse).
 		for (const auto& groupItem : group->items) {
-			filteredMessages[item->history()->peer->id.value][groupItem->id.bare] = true;
+			filteredMessages[item->history()->peer->id.value][groupItem->id.bare] = res;
 		}
 	}
 }

@@ -572,6 +572,10 @@ private:
 
 	mutable std::unique_ptr<RightAction> _rightAction;
 	mutable ClickHandlerPtr _fastReplyLink;
+	// LiteGram: one-line placeholder for messages folded by a filter rule.
+	mutable ClickHandlerPtr _liteGramExpandLink;
+	[[nodiscard]] std::optional<QString> liteGramCollapsedText() const;
+	[[nodiscard]] int liteGramCollapsedHeight() const;
 	mutable std::unique_ptr<ViewButton> _viewButton;
 	std::unique_ptr<TopicButton> _topicButton;
 	mutable std::unique_ptr<LinkRipple> _linkRipple;

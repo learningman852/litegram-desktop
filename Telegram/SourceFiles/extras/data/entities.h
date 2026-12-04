@@ -75,6 +75,11 @@ public:
 	bool reversed;
 	bool caseInsensitive;
 	std::optional<ID> dialogId; // nullable
+	// LiteGram: true = fold the message into a one-line placeholder
+	// instead of hiding it completely.
+	bool collapse = false;
+	// LiteGram: false = `text` is a plain keyword, matched literally.
+	bool regex = true;
 
 	bool operator==(const RegexFilter &other) const {
 		return id == other.id &&
@@ -82,7 +87,9 @@ public:
 			caseInsensitive == other.caseInsensitive &&
 			reversed == other.reversed &&
 			dialogId == other.dialogId &&
-			enabled == other.enabled;
+			enabled == other.enabled &&
+			collapse == other.collapse &&
+			regex == other.regex;
 	}
 	[[nodiscard]] QJsonObject toJson() const {
 		QJsonObject json;
@@ -91,6 +98,8 @@ public:
 		json["enabled"] = enabled;
 		json["reversed"] = reversed;
 		json["caseInsensitive"] = caseInsensitive;
+		json["collapse"] = collapse; // LiteGram
+		json["regex"] = regex; // LiteGram
 		if (dialogId.has_value()) {
 			json["dialogId"] = dialogId.value();
 		}

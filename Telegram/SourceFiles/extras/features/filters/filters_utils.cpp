@@ -490,6 +490,8 @@ QString FilterUtils::exportFilters() {
 		filterJson["enabled"] = item.enabled;
 		filterJson["reversed"] = item.reversed;
 		filterJson["text"] = QString::fromStdString(item.text);
+		filterJson["collapse"] = item.collapse; // LiteGram
+		filterJson["regex"] = item.regex; // LiteGram
 
 		// make it look like java's UUID
 		auto hexId = QString(QByteArray(item.id.data(), item.id.size()).toHex());
@@ -812,6 +814,9 @@ ApplyChanges FilterUtils::prepareChanges(const QJsonObject &root) {
 
 		regex.reversed = filter.value("reversed").toBool();
 		regex.text = filter.value("text").toString().toStdString();
+		// LiteGram: older backups have neither field: hide + regex.
+		regex.collapse = filter.value("collapse").toBool(false);
+		regex.regex = filter.value("regex").toBool(true);
 
 		const auto it = std::ranges::find_if(
 			existingFilters,

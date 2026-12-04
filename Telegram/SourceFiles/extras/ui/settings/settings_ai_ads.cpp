@@ -203,7 +203,22 @@ void BuildAiAds(SectionBuilder &builder, ExtrasSectionBuilder &extras) {
 		.id = u"extras/aiAds/action"_q,
 		.title = rpl::single(u"命中广告时"_q),
 		.st = &st::settingsButtonNoIcon,
-		.label = rpl::single(u"隐藏"_q),
+		// LiteGram: click switches between hide and collapse (one-line
+		// placeholder, same as filter rules).
+		.label = rpl::single(rpl::empty) | rpl::then(
+			AiAds::configChanges()
+		) | rpl::map([] {
+			return (AiAds::config().action == u"collapse"_q)
+				? u"折叠"_q
+				: u"隐藏"_q;
+		}),
+		.onClick = [] {
+			auto updated = AiAds::config();
+			updated.action = (updated.action == u"collapse"_q)
+				? u"hide"_q
+				: u"collapse"_q;
+			AiAds::setConfig(updated);
+		},
 	});
 	builder.addButton({
 		.id = u"extras/aiAds/clearCache"_q,

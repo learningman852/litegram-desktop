@@ -36,13 +36,14 @@ std::unordered_map<long long, std::unordered_set<HashablePattern, PatternHasher>
 	const std::vector<RegexFilterGlobalExclusion> &exclusions,
 	const std::vector<HashablePattern> &shared);
 
-std::optional<bool> isFiltered(not_null<HistoryItem*> item);
+std::optional<FiltersController::FilterVerdict> isFiltered(
+	not_null<HistoryItem*> item);
 bool hasFilteredMessages(not_null<PeerData*> peer);
 void putHiddenBlockedMessage(not_null<HistoryItem*> item);
 void putFiltered(
 	not_null<HistoryItem*> item,
 	const Data::Group *group,
-	bool res,
+	const FiltersController::FilterVerdict &res,
 	const std::shared_ptr<const Cache> &matchedCache);
 
 void invalidate(not_null<HistoryItem*> item);

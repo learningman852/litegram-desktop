@@ -23,6 +23,7 @@ Json describeFilter(const RegexFilter &filter) {
 	return {{"id", filterId(filter.id).toStdString()}, {"text", filter.text},
 		{"enabled", filter.enabled}, {"reversed", filter.reversed},
 		{"caseInsensitive", filter.caseInsensitive},
+		{"collapse", filter.collapse}, {"regex", filter.regex}, // LiteGram
 		{"dialogId", filter.dialogId ? Json(*filter.dialogId) : Json(nullptr)}};
 }
 
@@ -58,12 +59,16 @@ Result putFilter(const QStringList &args) {
 	if (text.empty()) return Result::Err(u"filter text must not be empty"_q);
 	auto status = U_ZERO_ERROR;
 	const auto insensitive = data.value("caseInsensitive", existing ? filter.caseInsensitive : false);
-	const auto pattern = std::unique_ptr<icu::RegexPattern>(icu::RegexPattern::compile(
-		icu::UnicodeString::fromUTF8(text), insensitive ? UREGEX_CASE_INSENSITIVE : 0, status));
-	if (U_FAILURE(status)) return Result::Err(QString::fromLatin1(u_errorName(status)));
+	const auto isRegex = data.value("regex", existing ? filter.regex : true); // LiteGram
+	if (isRegex) {
+		const auto pattern = std::unique_ptr<icu::RegexPattern>(icu::RegexPattern::compile(
+			icu::UnicodeString::fromUTF8(text), insensitive ? UREGEX_CASE_INSENSITIVE : 0, status));
+		if (U_FAILURE(status)) return Result::Err(QString::fromLatin1(u_errorName(status)));
+	}
 	for (const auto &[key, value] : data.items()) {
 		if (key != "id" && key != "text" && key != "enabled" && key != "reversed"
-			&& key != "caseInsensitive" && key != "dialogId") {
+			&& key != "caseInsensitive" && key != "dialogId"
+			&& key != "collapse" && key != "regex") { // LiteGram
 			return Result::Err(u"unknown filter field: "_q + QString::fromStdString(key));
 		}
 	}
@@ -71,6 +76,8 @@ Result putFilter(const QStringList &args) {
 	filter.caseInsensitive = insensitive;
 	filter.enabled = data.value("enabled", existing ? filter.enabled : true);
 	filter.reversed = data.value("reversed", existing ? filter.reversed : false);
+	filter.collapse = data.value("collapse", existing ? filter.collapse : false); // LiteGram
+	filter.regex = isRegex; // LiteGram
 	if (data.contains("dialogId")) {
 		filter.dialogId = data["dialogId"].is_null()
 			? std::nullopt : std::optional<ID>(data["dialogId"].get<ID>());

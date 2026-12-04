@@ -18,10 +18,29 @@ void toggleFilteredMessagesShown(not_null<PeerData*> peer);
 
 void invalidate(not_null<HistoryItem*> item);
 
+// LiteGram: "collapse" rules. A collapsed message is still reported by
+// filtered() (so previews / notifications skip it), but its view keeps
+// a one-line clickable placeholder instead of disappearing.
+// Returns the placeholder text when the item should be drawn collapsed.
+[[nodiscard]] std::optional<QString> collapsedText(
+	not_null<HistoryItem*> item);
+// LiteGram: un-collapse this message (and its album) until restart.
+void expandCollapsed(not_null<HistoryItem*> item);
+
 struct ReversiblePattern
 {
 	std::shared_ptr<icu::RegexPattern> pattern;
-	bool reversed;
+	bool reversed = false;
+	bool collapse = false; // LiteGram
+	QString label; // LiteGram: rule text shown in the placeholder
+};
+
+// LiteGram: result of matching one message against the rules.
+struct FilterVerdict
+{
+	bool filtered = false;
+	bool collapse = false;
+	QString label;
 };
 
 struct HashablePattern

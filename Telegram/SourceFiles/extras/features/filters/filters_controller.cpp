@@ -6,6 +6,7 @@
 #include "extras/features/filters/filters_cache_controller.h"
 #include "extras/features/filters/filters_utils.h"
 #include "extras/utils/telegram_helpers.h"
+#include "data/data_groups.h"
 #include "data/data_peer.h"
 #include "data/data_peer_id.h"
 #include "data/data_session.h"
@@ -16,6 +17,7 @@
 #include "unicode/regex.h"
 
 #include <memory>
+#include <set>
 #include <unordered_set>
 
 namespace FiltersController {
@@ -43,7 +45,7 @@ bool filterBlocked(const not_null<HistoryItem*> item) {
 	return false;
 }
 
-std::optional<bool> isFiltered(
+std::optional<FilterVerdict> isFiltered(
 		const QString &str,
 		long long dialogId,
 		const std::shared_ptr<const FiltersCacheController::Cache> &cache) {
@@ -72,10 +74,31 @@ std::optional<bool> isFiltered(
 		return false;
 	};
 
+	// LiteGram: a "hide" rule wins over a "collapse" rule; the first
+	// matching collapse rule names the placeholder.
+	auto result = FilterVerdict();
+	const auto apply = [&](const ReversiblePattern &pattern) {
+		if (!matches(pattern)) {
+			return false;
+		}
+		if (!pattern.collapse) {
+			result = FilterVerdict{ .filtered = true };
+			return true; // final
+		}
+		if (!result.filtered) {
+			result = FilterVerdict{
+				.filtered = true,
+				.collapse = true,
+				.label = pattern.label,
+			};
+		}
+		return false;
+	};
+
 	if (const auto i = cache->patternsByDialogId.find(dialogId); i != cache->patternsByDialogId.end()) {
 		for (const auto &pattern : i->second) {
-			if (matches(pattern)) {
-				return true;
+			if (apply(pattern)) {
+				return result;
 			}
 		}
 	}
@@ -86,17 +109,19 @@ std::optional<bool> isFiltered(
 			if (exclusions != cache->exclusionsByDialogId.end() && exclusions->second.contains(pattern)) {
 				continue;
 			}
-			if (matches(pattern.pattern)) {
-				return true;
+			if (apply(pattern.pattern)) {
+				return result;
 			}
 		}
 	}
-	return false;
+	return result;
 }
 
-bool isEnabled(not_null<PeerData*> peer) {
+bool isEnabled(not_null<PeerData*>) {
 	const auto &settings = ExtrasSettings::getInstance();
-	return settings.filtersEnabled() && (settings.filtersEnabledInChats() || peer->isBroadcast());
+	// LiteGram: shared rules always cover groups as well as channels;
+	// the separate "in chats" switch is no longer consulted.
+	return settings.filtersEnabled();
 }
 
 bool isBlocked(const not_null<HistoryItem*> item) {
@@ -152,36 +177,54 @@ bool isBlocked(const not_null<PeerData*> peer) {
 	);
 }
 
-bool filtered(const not_null<HistoryItem*> item) {
+// LiteGram: messages the user clicked open, keyed by (peer, msg id).
+std::set<std::pair<uint64, int64>> expandedCollapsed;
+
+[[nodiscard]] bool isExpanded(not_null<HistoryItem*> item) {
+	return !expandedCollapsed.empty()
+		&& expandedCollapsed.contains(
+			{ item->history()->peer->id.value, item->id.bare });
+}
+
+// LiteGram: shared by filtered() and collapsedText().
+std::optional<FilterVerdict> verdict(const not_null<HistoryItem*> item) {
 	if (showingFilteredMessages.contains(item->history()->peer->id.value)) {
-		return false;
+		return std::nullopt;
 	}
 
 	// LiteGram: AI-detected / manually marked ads hide like a filter match,
 	// independent of the regex filters switch.
 	if (AiAds::isHiddenAd(item)) {
-		return true;
+		// LiteGram: aiAds.action == "collapse" uses the same placeholder.
+		if (AiAds::collapseAds()) {
+			return FilterVerdict{
+				.filtered = true,
+				.collapse = true,
+				.label = u"AI \u5E7F\u544A"_q,
+			};
+		}
+		return FilterVerdict{ .filtered = true };
 	}
 
 	const auto &settings = ExtrasSettings::getInstance();
 	if (!settings.filtersEnabled()) {
-		return false;
+		return std::nullopt;
 	}
 
 	if (item->out()) {
-		return false;
+		return std::nullopt;
 	}
 
 	if (filterBlocked(item)) {
 		FiltersCacheController::putHiddenBlockedMessage(item);
-		return true;
+		return FilterVerdict{ .filtered = true };
 	}
 
-	if (!isEnabled(item->history()->peer)) return false;
+	if (!isEnabled(item->history()->peer)) return std::nullopt;
 
 	const auto cached = FiltersCacheController::isFiltered(item);
 	if (cached.has_value()) {
-		return cached.value();
+		return cached;
 	}
 	const auto group = item->history()->owner().groups().find(item);
 	const auto cache = FiltersCacheController::snapshot();
@@ -194,10 +237,53 @@ bool filtered(const not_null<HistoryItem*> item) {
 	// so we cache result only if
 	// processed item is filterable
 	if (res.has_value()) {
-		FiltersCacheController::putFiltered(item, group, res.value(), cache);
-		return res.value();
+		FiltersCacheController::putFiltered(item, group, *res, cache);
+		return res;
 	}
-	return false;
+	return std::nullopt;
+}
+
+bool filtered(const not_null<HistoryItem*> item) {
+	const auto result = verdict(item);
+	if (!result || !result->filtered) {
+		return false;
+	}
+	// LiteGram: an opened collapsed message is shown normally.
+	return !(result->collapse && isExpanded(item));
+}
+
+std::optional<QString> collapsedText(not_null<HistoryItem*> item) {
+	if (item->isService()) {
+		// Service messages have no placeholder: collapse acts as hide.
+		return std::nullopt;
+	}
+	const auto result = verdict(item);
+	if (!result || !result->filtered || !result->collapse || isExpanded(item)) {
+		return std::nullopt;
+	}
+	auto label = result->label.simplified();
+	if (label.size() > 24) {
+		label = label.left(23) + QChar(0x2026);
+	}
+	const auto group = item->history()->owner().groups().find(item);
+	const auto count = group ? int(group->items.size()) : 1;
+	// "已折叠 N 条消息（命中：xxx）"
+	return u"\u5DF2\u6298\u53E0 "_q
+		+ QString::number(count)
+		+ u" \u6761\u6D88\u606F\uFF08\u547D\u4E2D\uFF1A"_q
+		+ label
+		+ u"\uFF09"_q;
+}
+
+void expandCollapsed(not_null<HistoryItem*> item) {
+	const auto peerId = item->history()->peer->id.value;
+	expandedCollapsed.insert({ peerId, item->id.bare });
+	if (const auto group = item->history()->owner().groups().find(item)) {
+		for (const auto &groupItem : group->items) {
+			expandedCollapsed.insert({ peerId, groupItem->id.bare });
+		}
+	}
+	FiltersCacheController::fireUpdate();
 }
 
 std::optional<bool> filteredMessagesShown(not_null<PeerData*> peer) {
