@@ -155,6 +155,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "extras/features/filters/filters_cache_controller.h"
 #include "extras/features/forward/extras_forward.h"
 #include "extras/ui/context_menu/context_menu.h"
+#include "extras/features/ai_ads/ai_ads.h" // LiteGram
 #include "extras/ui/settings/filters/edit_filter.h"
 #include "extras/utils/telegram_helpers.h"
 #include "data/data_document_media.h"
@@ -3356,6 +3357,7 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
 
 		ExtrasUi::AddHistoryAction(_menu, item);
 		ExtrasUi::AddCreateFilterAction(_menu, _controller, item, QString()); // LiteGram
+		AiAds::addContextMenuActions(_menu, item); // LiteGram
 		ExtrasUi::AddUserMessagesAction(_menu, item);
 		ExtrasUi::AddMessageDetailsAction(_menu, item);
 	};

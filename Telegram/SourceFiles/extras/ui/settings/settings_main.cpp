@@ -2,6 +2,7 @@
 
 #include "core/version.h"
 #include "extras/ui/settings/settings_content.h"
+#include "extras/ui/settings/settings_ai_ads.h" // LiteGram
 #include "extras/extras_settings.h"
 #include "extras/ui/settings/settings_appearance.h"
 #include "extras/ui/settings/settings_chats.h"
@@ -62,6 +63,14 @@ void buildCategories(SectionBuilder &builder) {
 			.description = tr::extras_SettingsFiltersDescription(),
 		});
 	}
+	// LiteGram: AI ad detection.
+	builder.addSectionButton({
+		.id = u"extras/cat/aiAds"_q,
+		.title = rpl::single(u"AI 识别广告"_q),
+		.targetSection = ExtrasAiAds::Id(),
+		.icon = { &st::menuIconBlock },
+		.description = rpl::single(u"用 AI 自动隐藏群聊和评论区里的广告"_q),
+	});
 	builder.addSectionButton({
 		.id = u"extras/cat/text"_q,
 		.title = tr::extras_SettingsTextTitle(),

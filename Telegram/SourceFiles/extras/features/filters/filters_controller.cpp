@@ -2,6 +2,7 @@
 #include "extras/features/filters/filters_controller.h"
 
 #include "extras/extras_settings.h"
+#include "extras/features/ai_ads/ai_ads.h"
 #include "extras/features/filters/filters_cache_controller.h"
 #include "extras/features/filters/filters_utils.h"
 #include "extras/utils/telegram_helpers.h"
@@ -156,6 +157,12 @@ bool filtered(const not_null<HistoryItem*> item) {
 		return false;
 	}
 
+	// LiteGram: AI-detected / manually marked ads hide like a filter match,
+	// independent of the regex filters switch.
+	if (AiAds::isHiddenAd(item)) {
+		return true;
+	}
+
 	const auto &settings = ExtrasSettings::getInstance();
 	if (!settings.filtersEnabled()) {
 		return false;
@@ -195,7 +202,8 @@ bool filtered(const not_null<HistoryItem*> item) {
 
 std::optional<bool> filteredMessagesShown(not_null<PeerData*> peer) {
 	if (!showingFilteredMessages.contains(peer->id.value)
-		&& !FiltersCacheController::hasFilteredMessages(peer)) {
+		&& !FiltersCacheController::hasFilteredMessages(peer)
+		&& !AiAds::hasHiddenAds(peer)) { // LiteGram
 		return std::nullopt;
 	}
 	return showingFilteredMessages.contains(peer->id.value);

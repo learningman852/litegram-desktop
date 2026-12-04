@@ -244,6 +244,8 @@ set(extras_files
         extras/ui/settings/settings_main.h
         extras/ui/settings/settings_other.cpp
         extras/ui/settings/settings_other.h
+        extras/ui/settings/settings_ai_ads.cpp
+        extras/ui/settings/settings_ai_ads.h
         extras/ui/settings/settings_window_material.cpp
         extras/ui/settings/settings_window_material.h
         extras/ui/settings/settings_message_locate.cpp
@@ -418,6 +420,8 @@ set(extras_files
         extras/features/filters/filters_cache_controller.h
         extras/features/filters/filters_utils.cpp
         extras/features/filters/filters_utils.h
+        extras/features/ai_ads/ai_ads.cpp
+        extras/features/ai_ads/ai_ads.h
         extras/features/chat_filters/local_rules.cpp
         extras/features/chat_filters/local_rules.h
         extras/ui/boxes/chat_filter_rules.cpp

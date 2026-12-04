@@ -132,6 +132,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "extras/features/forward/extras_forward.h"
 #include "extras/features/translator/message_translation.h"
 #include "extras/ui/context_menu/context_menu.h"
+#include "extras/features/ai_ads/ai_ads.h" // LiteGram
 
 
 namespace HistoryView {
@@ -1552,6 +1553,7 @@ void AddMessageActions(
 	if (request.item) {
 		ExtrasUi::AddHistoryAction(menu, request.item);
 		ExtrasUi::AddCreateFilterAction(menu, list->controller(), request.item, QString()); // LiteGram
+		AiAds::addContextMenuActions(menu, request.item); // LiteGram
 		ExtrasUi::AddUserMessagesAction(menu, request.item);
 		ExtrasUi::AddMessageDetailsAction(menu, request.item);
 	}

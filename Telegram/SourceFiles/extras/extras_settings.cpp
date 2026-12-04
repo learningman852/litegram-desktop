@@ -666,6 +666,11 @@ void ExtrasSettings::setHideFromBlocked(bool val) {
 	save();
 }
 
+void ExtrasSettings::setAiAds(nlohmann::json val) {
+	_aiAds = std::move(val);
+	save();
+}
+
 void ExtrasSettings::setSemiTransparentDeletedMessages(bool val) {
 	if (_semiTransparentDeletedMessages.current() == val) return;
 	_semiTransparentDeletedMessages = val;
@@ -1590,6 +1595,7 @@ void to_json(nlohmann::json &j, const ExtrasSettings &s) {
 		{"streamerModeSettings", streamerAccounts},
 		{"messageShotSettings", s._messageShotSettings}
 	};
+	j["aiAds"] = s._aiAds; // LiteGram
 	if (s._initialGhostSettings) {
 		j["useGlobalGhostMode"] = true;
 	}
@@ -1630,6 +1636,9 @@ void from_json(const nlohmann::json &j, ExtrasSettings &s) {
 	s._filtersEnabled = j.value("filtersEnabled", defaults._filtersEnabled.current());
 	s._filtersEnabledInChats = j.value("filtersEnabledInChats", defaults._filtersEnabledInChats.current());
 	s._hideFromBlocked = j.value("hideFromBlocked", defaults._hideFromBlocked.current());
+	if (const auto ai = j.find("aiAds"); ai != j.end() && ai->is_object()) {
+		s._aiAds = *ai; // LiteGram
+	}
 	s._semiTransparentDeletedMessages = j.value("semiTransparentDeletedMessages", defaults._semiTransparentDeletedMessages.current());
 	s._disableAds = j.value("disableAds", defaults._disableAds.current());
 	s._disableStories = j.value("disableStories", defaults._disableStories.current());

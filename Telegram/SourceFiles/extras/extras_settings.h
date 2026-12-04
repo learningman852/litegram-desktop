@@ -429,6 +429,9 @@ public:
 	void setFiltersEnabled(bool val);
 	void setFiltersEnabledInChats(bool val);
 	void setHideFromBlocked(bool val);
+	// LiteGram: AI ad detection settings, owned by extras/features/ai_ads.
+	[[nodiscard]] const nlohmann::json &aiAds() const { return _aiAds; }
+	void setAiAds(nlohmann::json val);
 	void setSemiTransparentDeletedMessages(bool val);
 	void setDisableAds(bool val);
 	void setDisableStories(bool val);
@@ -764,6 +767,7 @@ private:
 	rpl::variable<bool> _filtersEnabled = true; // LiteGram
 	rpl::variable<bool> _filtersEnabledInChats = true; // LiteGram
 	rpl::variable<bool> _hideFromBlocked = false;
+	nlohmann::json _aiAds = nlohmann::json::object(); // LiteGram
 	rpl::variable<bool> _semiTransparentDeletedMessages = false;
 	rpl::variable<bool> _disableAds = true;
 	rpl::variable<bool> _disableStories = false;

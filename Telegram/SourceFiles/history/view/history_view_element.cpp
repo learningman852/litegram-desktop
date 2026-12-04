@@ -6,6 +6,7 @@ For license and copyright information please follow this link:
 https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "history/view/history_view_element.h"
+#include "extras/features/ai_ads/ai_ads.h" // LiteGram
 
 #include "apiwrap.h"
 #include "api/api_transcribes.h"
@@ -1304,6 +1305,9 @@ Element::Element(
 	refreshMedia(replacing);
 	if (_context == Context::History) {
 		history()->setHasPendingResizedItems();
+	}
+	if (_context == Context::History || _context == Context::Replies) {
+		AiAds::noteViewed(data); // LiteGram: queue for AI ad detection
 	}
 	if (data->isFakeAboutView()) {
 		const auto user = data->history()->peer->asUser();
