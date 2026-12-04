@@ -296,7 +296,7 @@ extrasViewerPlaybackRipple: RippleAnimation(defaultRippleAnimation) {
 // 配色参照音乐播放条：播放键与进度用强调色，其余图标用菜单图标色。
 extrasViewerPlayback: ExtrasViewerPlayback {
 	bg: windowBg;
-	bgOpacity: 0.94;
+	bgOpacity: 0.45; // LiteGram: lighter bar, covers less of the video
 	radius: 12px;
 	play: IconButton(mediaviewPlayButton) {
 		icon: icon {{ "player/player_play_big", mediaPlayerActiveFg }};
