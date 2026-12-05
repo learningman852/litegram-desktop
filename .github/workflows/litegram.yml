@@ -298,6 +298,19 @@ jobs:
           name: LiteGram Desktop ${{ steps.package.outputs.tag }}
           prerelease: true
           make_latest: false
+
+      - name: Remove older LiteGram releases.
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEEP_TAG: ${{ steps.package.outputs.tag }}
+        run: |
+          # 只保留最新一个 litegram- 发布，旧版客户端取列表第一项也能拿到最新包
+          gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName --jq '.[].tagName' \
+            | grep '^litegram-' | grep -vx "$KEEP_TAG" \
+            | while read -r tag; do
+                gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag || true
+              done
           files: ${{ steps.package.outputs.zip }}
           body: |
             LiteGram Desktop（Windows x64 便携版），基于 AstraGram ${{ steps.package.outputs.version }}（tdesktop + AyuGram 系）。

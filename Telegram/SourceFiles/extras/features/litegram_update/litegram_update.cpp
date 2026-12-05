@@ -136,7 +136,11 @@ void Fail(bool interactive, const QString &text) {
 }
 
 [[nodiscard]] std::optional<Release> FindRelease(const QByteArray &bytes) {
+	// LiteGram: GitHub does not list releases newest-first reliably,
+	// so pick the one with the latest published_at (ISO 8601 strings).
 	const auto releases = QJsonDocument::fromJson(bytes).array();
+	auto result = std::optional<Release>();
+	auto resultPublished = QString();
 	for (const auto &value : releases) {
 		const auto release = value.toObject();
 		if (release.value(u"draft"_q).toBool()) {
@@ -144,6 +148,10 @@ void Fail(bool interactive, const QString &text) {
 		}
 		const auto tag = release.value(u"tag_name"_q).toString();
 		if (!tag.startsWith(QString::fromLatin1(kTagPrefix))) {
+			continue;
+		}
+		const auto published = release.value(u"published_at"_q).toString();
+		if (result && published <= resultPublished) {
 			continue;
 		}
 		const auto assets = release.value(u"assets"_q).toArray();
@@ -158,14 +166,16 @@ void Fail(bool interactive, const QString &text) {
 			if (url.isEmpty()) {
 				continue;
 			}
-			return Release{
+			result = Release{
 				.tag = tag,
 				.url = url,
 				.size = qint64(object.value(u"size"_q).toDouble()),
 			};
+			resultPublished = published;
+			break;
 		}
 	}
-	return std::nullopt;
+	return result;
 }
 
 // LiteGram: "litegram-20261204-caf8068" -> "caf8068".
