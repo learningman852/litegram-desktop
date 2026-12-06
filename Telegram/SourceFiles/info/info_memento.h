@@ -107,7 +107,7 @@ public:
 	}
 	std::vector<std::shared_ptr<ContentMemento>> takeStack();
 
-	not_null<ContentMemento*> content() {
+	not_null<ContentMemento*> content() const {
 		Expects(!_stack.empty());
 
 		return _stack.back().get();

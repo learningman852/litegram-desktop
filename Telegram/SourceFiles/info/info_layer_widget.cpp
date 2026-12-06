@@ -250,8 +250,7 @@ int LayerWidget::targetWidth() const {
 }
 
 int LayerWidget::maxContentHeight() const {
-	const auto height = parentWidget()->height();
-	return height - 2 * ((height + 5) / 10) - st::boxRadius;
+	return MaxVisibleSize(parentWidget()->size()).height() - st::boxRadius;
 }
 
 void LayerWidget::animateGeometry() {
@@ -354,15 +353,13 @@ int LayerWidget::MinimalSupportedWidth() {
 }
 
 QSize LayerWidget::MaxVisibleSize(QSize parent) {
-	const auto top = std::clamp(
-		parent.height() / 24,
-		st::infoLayerTopMinimal,
-		st::infoLayerTopMaximal);
+	// 资料浮层上下各保留窗口高度的 10%。
+	const auto margin = (parent.height() + 5) / 10;
 	return QSize(
 		std::min(
 			parent.width() - 2 * st::infoMinimalLayerMargin,
 			st::infoDesiredWidth),
-		parent.height() - top);
+		parent.height() - 2 * margin);
 }
 
 int LayerWidget::resizeGetHeight(int newWidth) {
@@ -395,11 +392,9 @@ QRect LayerWidget::countGeometry(int newWidth) {
 	const auto &parentSize = parentWidget()->size();
 	const auto windowWidth = parentSize.width();
 	const auto windowHeight = parentSize.height();
-	const auto maxVisibleHeight = MaxVisibleSize(parentSize).height();
 	const auto newLeft = (windowWidth - newWidth) / 2;
 	// 内容不足时收缩居中，长内容滚动不能占用上下各 10% 的留白。
-	const auto margin = (windowHeight + 5) / 10;
-	const auto maxHeight = windowHeight - 2 * margin;
+	const auto maxHeight = MaxVisibleSize(parentSize).height();
 	const auto panelHeight = std::min(
 		_contentWrapHeight + st::boxRadius,
 		maxHeight);

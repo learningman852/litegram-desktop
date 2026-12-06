@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""为 main 和 beta 推送选择发布版本，保持更新码严格递增。"""
+"""为 main、beta 推送和手动补发选择版本，保持更新码严格递增。"""
 
 from __future__ import annotations
 
@@ -104,12 +104,17 @@ def main() -> None:
         return
     branch = os.environ["GITHUB_REF_NAME"]
     sha = os.environ["GITHUB_SHA"]
-    before = os.environ["BEFORE_SHA"]
-    if before == "0" * 40:
-        changed = command("git", "ls-tree", "--name-only", sha, "--", "Telegram/build/version")
-    else:
-        changed = command("git", "diff", "--name-only", before, sha, "--", "Telegram/build/version")
-    if branch == "main" and not changed:
+    is_manual = os.environ["GITHUB_EVENT_NAME"] == "workflow_dispatch"
+    if is_manual and os.environ["GITHUB_REF"] != "refs/heads/main":
+        raise ValueError("Manual stable releases must run from the main branch")
+    changed = False
+    if not is_manual:
+        before = os.environ["BEFORE_SHA"]
+        if before == "0" * 40:
+            changed = bool(command("git", "ls-tree", "--name-only", sha, "--", "Telegram/build/version"))
+        else:
+            changed = bool(command("git", "diff", "--name-only", before, sha, "--", "Telegram/build/version"))
+    if branch == "main" and not changed and not is_manual:
         with output.open("a", encoding="utf-8") as stream:
             stream.write("enabled=false\n")
         print("No stable version change; release skipped.")
