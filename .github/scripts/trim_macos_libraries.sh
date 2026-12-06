@@ -7,9 +7,18 @@ strip_tool=${STRIP:-strip}
 
 before=$(du -sk "$libraries_dir" | cut -f1)
 
+# Rust 依赖会从缓存源码重新构建，空模块也必须保留。
+sources=(
+  '(' -path '*/tlottie/*' -o -path '*/wallet-engine/*' \
+    -o -path '*/tinyasr/*' -o -path '*/tinylid/*' \
+    -o -path '*/tmath/*' -o -path '*/tmarkdown/*' ')'
+)
 find "$libraries_dir" \
   '(' \
-    '(' \
+    '(' "${sources[@]}" \
+      '(' -name '.git' -o -path '*/.git/*' -o -name 'target' -o -path '*/target/*' ')' \
+    ')' \
+    -o '(' \
       ! '(' \
         -name '*.a' \
         -o -name '*.h' \
@@ -21,14 +30,13 @@ find "$libraries_dir" \
         -o -path '*/objects-*' \
         -o -path '*/cache_keys/*' \
         -o -path '*/patches/*' \
-        -o -path '*/tlottie/*' \
-        -o -path '*/wallet-engine/*' \
+        -o "${sources[@]}" \
         -o -path '*/src/wallet_engine/*' \
         -o -perm +111 \
       ')' \
       -type f \
     ')' \
-    -o -empty \
+    -o '(' -empty ! "${sources[@]}" ')' \
   ')' \
   -delete
 

@@ -1,6 +1,7 @@
 #include "wallet/wallet_content_internal.h"
 
 #include "extras/features/window_material/window_material.h"
+#include "wallet/wallet_staking.h"
 
 namespace Wallet {
 using namespace ContentDetails;
@@ -576,7 +577,7 @@ not_null<Ui::RpWidget*> AddHistoryRow(
 	minor->setAttribute(Qt::WA_TransparentForMouseEvents);
 	if (content.itemAmount) {
 		SetRowItemAmount(major, minor, content.incoming, content.failed);
-	} else if (content.onchainGift != TransferOnchainGift::Reprice) {
+	} else if (!content.noAmount) {
 		SetRowAmount(
 			major,
 			minor,
@@ -680,8 +681,11 @@ not_null<Ui::RpWidget*> AddHistoryRow(
 	const auto date = item.date
 		? langDateTime(base::unixtime::parse(*item.date))
 		: QString();
-	if (ShowsCollectible(item) || ShowsOnchainGift(item)) {
-		const auto look = ComputeCollectibleRowLook(item);
+	const auto staking = ShowsStaking(item);
+	if (ShowsCollectible(item) || ShowsOnchainGift(item) || staking) {
+		const auto look = staking
+			? ComputeStakingRowLook(item)
+			: ComputeCollectibleRowLook(item);
 		const auto service = !look.service.isEmpty();
 		const auto peer = item.counterpartyPeer
 			? session->data().peerLoaded(PeerId(item.counterpartyPeer))
@@ -727,6 +731,8 @@ not_null<Ui::RpWidget*> AddHistoryRow(
 			.peer = peer,
 			.itemAmount = look.itemAmount,
 			.onchainGift = item.onchainGift,
+			.noAmount = (item.onchainGift == TransferOnchainGift::Reprice)
+				|| ShowsStakingRequest(item),
 			.collectible = item.collectible,
 			.collectibleRecord = item.collectibleRecord,
 		};
@@ -844,6 +850,8 @@ not_null<Ui::RpWidget*> AddHistoryRow(
 	};
 }
 
+} // namespace ContentDetails
+
 // WHY: it plays once when the box finishes showing and a click replays it
 // once it has stopped, with no pointer cursor or anything else saying so,
 // because finding that out is the whole of it.
@@ -883,7 +891,5 @@ void AddWalletLottie(
 		animate(anim::repeat::once);
 	}, raw->lifetime());
 }
-
-} // namespace ContentDetails
 
 } // namespace Wallet

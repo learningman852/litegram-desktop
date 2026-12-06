@@ -53,12 +53,22 @@ def main() -> None:
         raise SystemExit(result)
 
     environment = msvc_environment()
+    environment["ASTRAGRAM_BUILD_JOBS"] = environment["NUMBER_OF_PROCESSORS"]
+    if args.jobs is not None:
+        # cmd 会动态展开系统处理器数，显式并发使用专用变量。
+        environment.update({
+            "ASTRAGRAM_BUILD_JOBS": str(args.jobs),
+            "CMAKE_BUILD_PARALLEL_LEVEL": str(args.jobs),
+            "CARGO_BUILD_JOBS": str(args.jobs),
+            "NUMBER_OF_PROCESSORS": str(args.jobs),
+        })
 
     print(header("Current environment"))
     print(f"  Platform       Windows {TARGET_SUFFIX}")
     print(f"  Toolset        {describe_toolset(environment)}")
     print(f"  Python         {sys.version.split()[0]}")
     print(f"  Qt             {qt_version(TARGET)}")
+    print(f"  Compile jobs   {args.jobs if args.jobs is not None else 'automatic'}")
     print(f"  Dependencies   {TMP_DIR}")
     print(f"  Proxy          {describe_proxy()}")
     print()
@@ -77,7 +87,7 @@ def main() -> None:
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Fetch and build the AyuGram third party libraries into build/tmp",
+        description="Fetch and build the AstraGram third party libraries into build/tmp",
         formatter_class=MultilineHelpFormatter,
     )
     parser.add_argument(
@@ -95,10 +105,16 @@ def parse_args() -> argparse.Namespace:
         help="Check the owned-code line limit without preparing dependencies;\n"
         "check all source inputs when no repository-relative paths are given",
     )
+    parser.add_argument(
+        "--jobs", metavar="N", type=int,
+        help="Parallel compile jobs, 1-128 (default: automatic)",
+    )
     parser.add_argument("--verbose", action="store_true", help="Print the commands of every stage before running")
     parser.add_argument("--clean", action="store_true", help="Remove build/tmp dependencies before preparing")
     args = parser.parse_args()
-    if args.check_code_style is not None and (args.stages or args.clean or args.verbose):
+    if args.jobs is not None and not 1 <= args.jobs <= 128:
+        parser.error("--jobs must be between 1 and 128")
+    if args.check_code_style is not None and (args.stages or args.clean or args.verbose or args.jobs is not None):
         parser.error("--check-code-style cannot be combined with dependency preparation options")
     return args
 

@@ -165,7 +165,7 @@ class DebugTarget:
         from build_support.paths import APP_NAME, TARGET_SUFFIX
 
         self.client = client
-        self.root = Path(os.environ.get("AYUGRAM_DEBUG_ROOT", PROJECT_ROOT)).resolve()
+        self.root = Path(os.environ.get("ASTRAGRAM_DEBUG_ROOT", PROJECT_ROOT)).resolve()
         self.name = client.endpoint_name()
         self.profile_file = self.root / "build" / "app-debug-profile.json"
         self.selected_profile = profile
@@ -181,7 +181,7 @@ class DebugTarget:
             "win32": f"{APP_NAME}.exe",
             "darwin": f"{APP_NAME}.app/Contents/MacOS/{APP_NAME}",
         }.get(sys.platform, APP_NAME)
-        self.executable = Path(os.environ.get("AYUGRAM_DEBUG_EXE", debug_dir / binary)).resolve()
+        self.executable = Path(os.environ.get("ASTRAGRAM_DEBUG_EXE", debug_dir / binary)).resolve()
         self._default_dir = debug_dir
         self._lock = serialized(self.root, client.COMMAND_TIMEOUT_SECONDS + 30)
         self.connection: client.Connection | None = None

@@ -110,7 +110,7 @@ AstraGram 是 Telegram Desktop 的 fork，前身为 AyuGram Desktop，在上游�
 |---|---|
 | 查看准备入口帮助 | `python scripts/prebuild.py --help` |
 | 列出依赖阶段 | `python scripts/prebuild.py --list` |
-| 准备依赖 | `python scripts/prebuild.py`；指定阶段用 `--stage <名称>`，可重复；仅首次构建或依赖输入变化时执行 |
+| 准备依赖 | `python scripts/prebuild.py`；指定阶段用 `--stage <名称>`，可重复；仅首次构建或依赖输入变化时执行，`--jobs N` 统一限制依赖构建并发 |
 | 全量代码行数检查 | `python scripts/prebuild.py --check-code-style`；离线只读，包含未跟踪和被忽略的自有源码，排除第三方与生成物；超限返回非零 |
 | 指定改动的代码检查 | `python scripts/prebuild.py --check-code-style <仓库相对文件或目录> ...`；用于本次代码修改与提交前验证 |
 | 查看构建入口帮助 | `python scripts/build.py --help` |
@@ -134,6 +134,6 @@ AstraGram 是 Telegram Desktop 的 fork，前身为 AyuGram Desktop，在上游�
 | 路径审查 | `python .codex/skills/privacy-review/scripts/scan_commits.py`；默认审查 `origin/main..main`，子仓库或明确范围用 `--repo <路径> --base <引用> --head <引用>`；候选判断按 privacy-review |
 | 查看专项脚本帮助 | 上游与路径审查入口均支持 `--help`，先查实际参数再执行 |
 
-构建入口管理配置与编译，不手动运行 CMake。依赖配方的内容参与缓存键；产物由版本源和目标架构派生到根 `build/`。Windows 包含主程序、更新器和 `modules/<架构>/TelegramWidgetHelper.exe`，x64 另有图形模块，收集及打包以 `paths.py` 为准。`AYUGRAM_CCACHE` 用于显式选择 ccache，会改变增量构建方式。
+构建入口管理配置与编译，不手动运行 CMake。依赖配方的内容参与缓存键；产物由版本源和目标架构派生到根 `build/`。Windows 包含主程序、更新器和 `modules/<架构>/TelegramWidgetHelper.exe`，x64 另有图形模块，收集及打包以 `paths.py` 为准。`ASTRAGRAM_CCACHE` 用于显式选择 ccache，会改变增量构建方式。
 
-调试 CLI 的 `AYUGRAM_DEBUG_ROOT` 可显式选择目标源码根，`AYUGRAM_DEBUG_EXE` 可指定 Debug 可执行文件。发送命令前核对本机端点、对端进程、可执行路径和数据目录；`--profile` 选择独立调试数据，焦点、停止和现场恢复规则由 app-debug 维护。
+调试 CLI 的 `ASTRAGRAM_DEBUG_ROOT` 可显式选择目标源码根，`ASTRAGRAM_DEBUG_EXE` 可指定 Debug 可执行文件。发送命令前核对本机端点、对端进程、可执行路径和数据目录；`--profile` 选择独立调试数据，焦点、停止和现场恢复规则由 app-debug 维护。

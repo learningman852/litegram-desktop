@@ -968,7 +968,7 @@ void OverlayWidget::paint(not_null<Renderer*> renderer) {
 				|| (!_document->sticker() && !_document->isVideoMessage()))
 				&& _staticContentTransparent;
 			renderer->paintTransformedStaticContent(
-				_staticContent,
+				_translation->image(_photo ? _flip : Qt::Orientations()),
 				contentGeometry(),
 				_staticContentTransparent,
 				fillTransparentBackground);
@@ -1039,7 +1039,7 @@ void OverlayWidget::paint(not_null<Renderer*> renderer) {
 		if (!_stories) {
 			renderer->paintFooter(footerGeometry(), opacity);
 		}
-		if (!(_stories ? _stories->skipCaption() : _caption.isEmpty())) {
+		if (!_stories && !_caption.isEmpty()) {
 			renderer->paintCaption(captionGeometry(), opacity);
 		}
 		if (_groupThumbs) {

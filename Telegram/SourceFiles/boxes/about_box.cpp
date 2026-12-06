@@ -15,17 +15,18 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "core/version.h"
 #include "lang/lang_keys.h"
 #include "ui/boxes/confirm_box.h"
-#include "ui/painter.h"
-#include "ui/rect.h"
 #include "ui/text/text_utilities.h"
-#include "ui/vertical_list.h"
 #include "ui/widgets/buttons.h"
 #include "ui/wrap/vertical_layout.h"
-#include "styles/style_layers.h"
+#include "ui/painter.h"
+#include "ui/rect.h"
+#include "ui/vertical_list.h"
+
 #include "styles/style_boxes.h"
 #include "styles/style_channel_earn.h"
 #include "styles/style_chat.h"
 #include "styles/style_dialogs.h"
+#include "styles/style_layers.h"
 #include "styles/style_menu_icons.h"
 #include "styles/style_premium.h"
 #include "styles/style_settings.h"
@@ -52,7 +53,7 @@ rpl::producer<TextWithEntities> aboutText() {
 }
 
 QString projectGithubLink() {
-	return u"https://github.com/Kindness-Kismet/AstraGram-Desktop"_q;
+	return u"https://github.com/Kindness-Net/AstraGram-Desktop"_q;
 }
 
 void AboutBox(not_null<Ui::GenericBox*> box, Window::SessionController* controller) {

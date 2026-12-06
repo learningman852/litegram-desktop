@@ -12,7 +12,11 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "base/platform/linux/base_linux_xdg_activation_token.h"
 #include "base/random.h"
 
+#include <QtCore/QFile>
+
 #include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
 #include <xdpopenuri/xdpopenuri.hpp>
 #include <xdprequest/xdprequest.hpp>
 
@@ -125,6 +129,24 @@ bool UnsafeShowOpenWith(const QString &filepath) {
 	// chooser was shown, so don't fall back; any other Response code means
 	// none appeared and the caller falls back to the launch warning policy.
 	return (response == 0) || (response == 1);
+}
+
+bool IsUnmoved(const QFile &file) {
+	const auto path = QFile::encodeName(file.fileName());
+	struct stat opened = {};
+	struct stat entry = {};
+	return (fstat(file.handle(), &opened) == 0)
+		&& (lstat(path.constData(), &entry) == 0)
+		&& (opened.st_dev == entry.st_dev)
+		&& (opened.st_ino == entry.st_ino);
+}
+
+void CloseAndRemoveIfUnmoved(QFile &file) {
+	// 先 unlink 再关闭，避免 close() 刷新扩大校验与删除的间隔。
+	if (IsUnmoved(file)) {
+		unlink(QFile::encodeName(file.fileName()).constData());
+	}
+	file.close();
 }
 
 } // namespace File

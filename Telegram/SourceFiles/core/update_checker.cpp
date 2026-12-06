@@ -87,7 +87,7 @@ QString DebugPrefix;
 	}
 #endif // _DEBUG
 	return cInstallBetaVersion()
-		? u"https://github.com/Kindness-Kismet/AstraGram-Desktop/releases/download/beta-updates"_q
+		? u"https://github.com/Kindness-Net/AstraGram-Desktop/releases/download/beta-updates"_q
 		: Local::readAutoupdatePrefix();
 }
 
@@ -326,7 +326,7 @@ std::shared_ptr<Updater> GetUpdaterInstance() {
 		if (const auto session = account->maybeSession()) {
 			const auto channel = session->data().channelLoaded(
 				ChannelId(BareId(CanaryPrivateChannelId)));
-			if (channel && channel->amIn()) {
+			if (channel && channel->amParticipant()) {
 				return base::make_weak(session);
 			}
 		}
@@ -1132,7 +1132,7 @@ void MtpChecker::startCanary() {
 			? session->data().channelLoaded(
 				ChannelId(BareId(CanaryPrivateChannelId)))
 			: nullptr;
-		if (!channel || !channel->amIn()) {
+		if (!channel || !channel->amParticipant()) {
 			LOG(("Update Error: Canary private channel is not available."));
 			crl::on_main(this, [=] { fail(); });
 			return;
@@ -1446,20 +1446,23 @@ void FlatpakLoader::startLoading() {
 		return;
 	}
 
-	_monitor.call_update(
-		base::Platform::XDP::ParentWindowID(),
-		GLib::Variant::new_array(
-			GLib::VariantType::new_("{sv}"),
-			{}),
-		crl::guard(this, [=](GObject::Object, Gio::AsyncResult res) {
-			const auto result = _monitor.call_close_finish(res);
-			if (!result) {
-				Gio::DBusErrorNS_::strip_remote_error(result.error());
-				LOG(("Update Error: %1").arg(
-					result.error().message_().c_str()));
-				threadSafeFailed();
-			}
-		}));
+	base::Platform::XDP::ParentWindowID(crl::guard(this, [=](
+			std::string parentWindowId) {
+		_monitor.call_update(
+			parentWindowId,
+			GLib::Variant::new_array(
+				GLib::VariantType::new_("{sv}"),
+				{}),
+			crl::guard(this, [=](GObject::Object, Gio::AsyncResult res) {
+				const auto result = _monitor.call_update_finish(res);
+				if (!result) {
+					Gio::DBusErrorNS_::strip_remote_error(result.error());
+					LOG(("Update Error: %1").arg(
+						result.error().message_().c_str()));
+					threadSafeFailed();
+				}
+			}));
+	}));
 }
 
 FlatpakLoader::~FlatpakLoader() {
@@ -2231,7 +2234,7 @@ void UpdateApplication() {
 			} else if (KSandbox::isSnap()) {
 				return "https://snapcraft.io/telegram-desktop";
 			}
-			return "https://github.com/Kindness-Kismet/AstraGram-Desktop/releases";
+			return "https://github.com/Kindness-Net/AstraGram-Desktop/releases";
 #endif // OS_WIN_STORE || OS_MAC_STORE
 		}();
 		UrlClickHandler::Open(url);

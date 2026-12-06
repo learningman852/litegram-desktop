@@ -6,6 +6,7 @@
 #include "ui/painter.h"
 #include "ui/widgets/popup_menu.h"
 #include "styles/style_chat_helpers.h"
+#include "styles/style_history_view_voice_record_bar.h"
 #include "styles/style_layers.h"
 
 #include <QtGui/QContextMenuEvent>
@@ -14,10 +15,10 @@ namespace ExtrasUi {
 
 VoiceRecordCapsule::VoiceRecordCapsule(
 		not_null<Ui::RpWidget*> parent,
-		not_null<Ui::RpWidget*> sendAnchor,
-		VoiceRecordActions actions)
+		VoiceRecordActions actions,
+		const style::RecordBar *stOverride)
 : RpWidget(parent)
-, _sendAnchor(sendAnchor)
+, _st(stOverride ? *stOverride : st::defaultRecordBar)
 , _actions(std::move(actions))
 , _cancel(std::make_unique<Ui::AbstractButton>(this))
 , _pause(std::make_unique<Ui::AbstractButton>(this))
@@ -25,12 +26,13 @@ VoiceRecordCapsule::VoiceRecordCapsule(
 , _play(std::make_unique<Ui::AbstractButton>(this))
 , _refresh([=] { refreshPreview(); }) {
 	setObjectName(u"recordingCapsule"_q);
-	// 复用输入框的磨砂、配色、边框和圆角，录音层只提供内容。
 	FloatingSurface::attach(this, {
-		.radius = st::historyComposeCapsuleRadius,
-		.background = chatSurfaceBackground,
+		.radius = _st.radius ? _st.radius : st::historyComposeCapsuleRadius,
+		.background = [=] {
+			return stOverride ? _st.bg->c : chatSurfaceBackground();
+		},
 		.border = chatSurfaceBorder,
-		.borderWidth = st::lineWidth,
+		.borderWidth = stOverride ? 0 : st::lineWidth,
 		.maskInput = true,
 	});
 	_cancel->setObjectName(u"recording.cancel"_q);
@@ -54,9 +56,6 @@ VoiceRecordCapsule::VoiceRecordCapsule(
 	setMouseTracking(true);
 	_levels.fill(0.08, 120);
 	updateButtons();
-	_sendAnchor->geometryValue() | rpl::on_next([=] {
-		updateGeometry();
-	}, lifetime());
 	_refresh.callEach(50);
 	show();
 }
@@ -74,21 +73,13 @@ void VoiceRecordCapsule::setupButton(
 			st::historySend.inner.icon.width() + 2 * st::historySend.sendIconFillPadding,
 			st::historySend.inner.icon.height() + 2 * st::historySend.sendIconFillPadding,
 			button->width(), button->height() });
-		const auto circle = QRect(
-			(button->width() - nativeSide) / 2,
-			(button->height() - nativeSide) / 2,
-			nativeSide, nativeSide);
-		const auto center = QRectF(circle).center();
-		const auto radius = primary
+		const auto center = QRectF(button->rect()).center();
+		const auto radius = (primary || button == _cancel.get())
 			? nativeSide / 2.
 			: button->width() * .42;
-		if (primary || button == _pause.get() || button->isOver()) {
-			auto fill = st::windowBgActive->c;
-			if (!primary) {
-				fill.setAlphaF(button->isOver() ? .18 : .09);
-			}
+		if (primary || button->isOver()) {
 			p.setPen(Qt::NoPen);
-			p.setBrush(fill);
+			p.setBrush(primary ? st::windowBgActive->c : chatSurfaceHover());
 			p.drawEllipse(center, radius, radius);
 		}
 		auto current = icon;
@@ -101,9 +92,7 @@ void VoiceRecordCapsule::setupButton(
 		}
 		paintIcon(p, current, center, primary
 			? st::windowFgActive->c
-			: button == _cancel.get()
-			? st::historyComposeIconFg->c
-			: st::windowBgActive->c);
+			: st::historyComposeIconFg->c);
 		if (primary && _once) {
 			p.setPen(st::windowFgActive->c);
 			p.setFont(st::normalFont);
@@ -177,7 +166,7 @@ void VoiceRecordCapsule::updateButtons() {
 		? tr::lng_record_lock_pause
 		: tr::lng_record_lock_resume)(tr::now));
 	_confirm->setAccessibleName((_state == State::Ready
-		? tr::lng_send_button : tr::lng_box_ok)(tr::now));
+		? tr::lng_send_as_voice_message : tr::lng_box_ok)(tr::now));
 	_play->setAccessibleName((_preview.playing
 		? tr::lng_record_lock_pause : tr::lng_record_lock_play)(tr::now));
 	updateGeometry();
@@ -188,16 +177,17 @@ void VoiceRecordCapsule::updateButtons() {
 }
 
 void VoiceRecordCapsule::updateGeometry() {
-	const auto unit = st::historySend.inner.width;
+	const auto h = height();
+	const auto unit = std::min(h, st::historySend.inner.width);
 	const auto gap = st::historyComposeCapsulePadding;
-	const auto position = mapFromGlobal(_sendAnchor->mapToGlobal(QPoint()));
-	const auto h = _sendAnchor->height();
-	// 输入区调整高度时，发送按钮和录音条的位置分步更新，纵向以自身中心为准。
-	const auto top = (height() - h) / 2;
-	_confirm->setGeometry(position.x(), top, _sendAnchor->width(), h);
-	_cancel->setGeometry(gap, top, unit, h);
-	_pause->setGeometry(_confirm->x() - unit - gap, top, unit, h);
-	_play->setGeometry(_cancel->geometry().right() + gap, top, unit / 2, h);
+	const auto controlWidth = 4 * unit / 5;
+	const auto playWidth = 3 * unit / 5;
+	const auto confirmX = width() - h;
+	// 两端使用等高方形按钮区域，圆心与胶囊两端对齐。
+	_cancel->setGeometry(0, 0, h, h);
+	_play->setGeometry(h, 0, playWidth, h);
+	_pause->setGeometry(confirmX - gap - controlWidth, 0, controlWidth, h);
+	_confirm->setGeometry(confirmX, 0, h, h);
 }
 
 void VoiceRecordCapsule::resizeEvent(QResizeEvent *event) {
@@ -205,37 +195,43 @@ void VoiceRecordCapsule::resizeEvent(QResizeEvent *event) {
 	updateGeometry();
 }
 
+QRect VoiceRecordCapsule::durationRect() const {
+	const auto left = _play->x() + _play->width();
+	return QRect(left, 0, st::normalFont->width(u"00:00"_q), height());
+}
+
 QRectF VoiceRecordCapsule::waveformRect() const {
-	const auto unit = st::historySend.inner.width;
-	const auto left = _play->geometry().right()
-		+ st::historyComposeCapsulePadding * 4 + unit * 1.1;
+	const auto gap = st::historyComposeCapsulePadding;
+	const auto time = durationRect();
+	const auto left = time.x() + time.width() + 2 * gap;
 	const auto right = (_state == State::Ready ? _confirm->x() : _pause->x())
-		- st::historyComposeCapsulePadding * 2;
+		- 2 * gap;
 	const auto waveHeight = height() * .46;
 	return QRectF(left, (height() - waveHeight) / 2,
-		std::max(1., right - left), waveHeight);
+		std::max(0, right - left), waveHeight);
 }
 
 void VoiceRecordCapsule::paintEvent(QPaintEvent *event) {
 	auto p = QPainter(this);
 	p.setRenderHint(QPainter::Antialiasing);
 	const auto unit = st::historySend.inner.width;
-	const auto textX = _play->geometry().right()
-		+ st::historyComposeCapsulePadding * 2;
 	const auto shownDuration = _state == State::Recording ? _duration : _preview.duration;
 	const auto seconds = shownDuration / 1000;
 	const auto text = u"%1:%2"_q.arg(seconds / 60, 2, 10, QChar('0'))
 		.arg(seconds % 60, 2, 10, QChar('0'));
 	p.setFont(st::normalFont);
-	p.setPen(st::historyRecordDurationFg);
-	p.drawText(QRectF(textX, 0, unit * 1.1, height()), Qt::AlignVCenter | Qt::AlignLeft, text);
+	p.setPen(_st.durationFg);
+	p.drawText(durationRect(), Qt::AlignVCenter | Qt::AlignLeft, text);
 	if (_state == State::Recording) {
 		p.setPen(Qt::NoPen);
-		p.setBrush(st::historyRecordVoiceFgInactive->c);
+		p.setBrush(_st.cancelActive->c);
 		const auto radius = std::max(2., unit * .045);
-		p.drawEllipse(QPointF(_cancel->geometry().right() + unit * .3, height() / 2.), radius, radius);
+		p.drawEllipse(QRectF(_play->geometry()).center(), radius, radius);
 	}
 	const auto wave = waveformRect();
+	if (wave.isEmpty()) {
+		return;
+	}
 	const auto step = std::max(4., unit * .115);
 	const auto count = std::max(1, int(wave.width() / step));
 	p.setPen(Qt::NoPen);
@@ -289,7 +285,9 @@ void VoiceRecordCapsule::refreshPreview() {
 
 qreal VoiceRecordCapsule::progressAt(int x) const {
 	const auto wave = waveformRect();
-	return std::clamp((x - wave.x()) / wave.width(), 0., 1.);
+	return wave.isEmpty()
+		? _preview.progress
+		: std::clamp((x - wave.x()) / wave.width(), 0., 1.);
 }
 
 void VoiceRecordCapsule::mousePressEvent(QMouseEvent *event) {
@@ -297,7 +295,7 @@ void VoiceRecordCapsule::mousePressEvent(QMouseEvent *event) {
 		return;
 	}
 	const auto wave = waveformRect();
-	if (!wave.adjusted(-6, -6, 6, 6).contains(event->pos())) {
+	if (wave.isEmpty() || !wave.adjusted(-6, -6, 6, 6).contains(event->pos())) {
 		return;
 	}
 	const auto x = event->pos().x();

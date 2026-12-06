@@ -5,6 +5,10 @@
 #include "ui/rp_widget.h"
 #include "media/audio/media_audio_capture_common.h"
 
+namespace style {
+struct RecordBar;
+} // namespace style
+
 namespace Ui {
 class AbstractButton;
 class PopupMenu;
@@ -37,8 +41,8 @@ public:
 	enum class State { Recording, Paused, Ready };
 	VoiceRecordCapsule(
 		not_null<Ui::RpWidget*> parent,
-		not_null<Ui::RpWidget*> sendAnchor,
-		VoiceRecordActions actions);
+		VoiceRecordActions actions,
+		const style::RecordBar *stOverride = nullptr);
 	~VoiceRecordCapsule();
 	void setState(State state);
 	void updateLevel(ushort level, crl::time duration);
@@ -63,10 +67,11 @@ private:
 	void refreshPreview();
 	void updateDrag(QPoint position);
 	void showMenu(QPoint position);
+	[[nodiscard]] QRect durationRect() const;
 	[[nodiscard]] QRectF waveformRect() const;
 	[[nodiscard]] qreal progressAt(int x) const;
 
-	const not_null<Ui::RpWidget*> _sendAnchor;
+	const style::RecordBar &_st;
 	const VoiceRecordActions _actions;
 	const std::unique_ptr<Ui::AbstractButton> _cancel;
 	const std::unique_ptr<Ui::AbstractButton> _pause;

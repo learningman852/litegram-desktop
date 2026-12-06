@@ -11,8 +11,12 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "lang/lang_keys.h"
 #include "styles/style_window.h"
 
+#include <QtCore/QFile>
+
 #include <Cocoa/Cocoa.h>
 #include <CoreFoundation/CFURL.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 namespace {
 
@@ -389,6 +393,24 @@ QString UrlToLocal(const QUrl &url) {
 		return NS2QString(nsurl);
 	}
 	return result;
+}
+
+bool IsUnmoved(const QFile &file) {
+	const auto path = QFile::encodeName(file.fileName());
+	struct stat opened = {};
+	struct stat entry = {};
+	return (fstat(file.handle(), &opened) == 0)
+		&& (lstat(path.constData(), &entry) == 0)
+		&& (opened.st_dev == entry.st_dev)
+		&& (opened.st_ino == entry.st_ino);
+}
+
+void CloseAndRemoveIfUnmoved(QFile &file) {
+	// 先 unlink 再关闭，避免 close() 刷新扩大校验与删除的间隔。
+	if (IsUnmoved(file)) {
+		unlink(QFile::encodeName(file.fileName()).constData());
+	}
+	file.close();
 }
 
 bool UnsafeShowOpenWithDropdown(const QString &filepath) {

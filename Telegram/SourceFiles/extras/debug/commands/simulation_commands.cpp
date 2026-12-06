@@ -8,6 +8,7 @@
 #include "extras/debug/simulation_music.h"
 #include "extras/debug/simulation_widget.h"
 #include "extras/debug/simulation_scenarios.h"
+#include "extras/debug/simulation_voice.h"
 #include "base/unixtime.h"
 #include "core/application.h"
 #include "core/core_settings.h"
@@ -678,6 +679,7 @@ void applyWalletLists(
 
 const HandlerMap &simulationHandlers() {
 	static const auto result = HandlerMap{
+		{ u"simulation.voice"_q, &simulateVoice },
 		{ u"simulation.remove-topic"_q, &simulationRemoveTopic },
 		{ u"simulation.secret"_q, &simulationSecret },
 		{ u"simulation.profile"_q, &seedProfilePreview },

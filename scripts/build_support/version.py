@@ -169,7 +169,7 @@ def main(argv: list[str] | None = None) -> None:
 
     parser = argparse.ArgumentParser(
         prog="python -m build_support.version",
-        description="Show or set the AyuGram version in Telegram/build/version",
+        description="Show or set the AstraGram version in Telegram/build/version",
         formatter_class=MultilineHelpFormatter,
     )
     parser.add_argument(

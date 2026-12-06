@@ -270,6 +270,7 @@ void addCoreSettings(SettingsMap &entries) {
 	addSetting(entries, u"core.lastSeenWarningSeen"_q, [&] { return settings.lastSeenWarningSeen(); }, settings, &Core::Settings::setLastSeenWarningSeen);
 	addSetting(entries, u"core.sendFilesWay"_q, [&] { return settings.sendFilesWay(); }, settings, &Core::Settings::setSendFilesWay);
 	addSetting(entries, u"core.sendSubmitWay"_q, [&] { return settings.sendSubmitWay(); }, settings, &Core::Settings::setSendSubmitWay);
+	addSetting(entries, u"core.sendSilentByDefault"_q, [&] { return settings.sendSilentByDefault(); }, settings, &Core::Settings::setSendSilentByDefault);
 	addSetting(entries, u"core.noWarningExtensions"_q, [&] { return settings.noWarningExtensions(); }, settings, &Core::Settings::setNoWarningExtensions);
 	addSetting(entries, u"core.ipRevealWarning"_q, [&] { return settings.ipRevealWarning(); }, settings, &Core::Settings::setIpRevealWarning);
 	addSetting(entries, u"core.loopAnimatedStickers"_q, [&] { return settings.loopAnimatedStickers(); }, settings, &Core::Settings::setLoopAnimatedStickers);

@@ -184,6 +184,7 @@ def configure(environment: dict[str, str], api_id: str, api_hash: str, pdb: bool
         f"-DQSB_EXECUTABLE={(LIBRARIES_ARCH_DIR / f'Qt-{qt_version(TARGET)}' / 'bin/qsb.exe').as_posix()}",
         f"-DASTRAGRAM_RUST_TOOLCHAIN_ROOT={(THIRD_PARTY_DIR / 'rust').as_posix()}",
         f"-DTDESKTOP_CARGO={(THIRD_PARTY_DIR / 'rust/cargo/bin/cargo.exe').as_posix()}",
+        "-DCMAKE_AUTOGEN_PARALLEL=1",
     ]
 
     # 发布构建必需：官方构建才带 Updater 与更新检查，且该标记受版本控制，
@@ -241,8 +242,8 @@ def run_tests(environment: dict[str, str], configurations: list[str], jobs: int,
 
 
 def ccache_properties(environment: dict[str, str]) -> list[str]:
-    """AYUGRAM_CCACHE 指向 ccache.exe 时，让 MSBuild 经 ccache 调用编译器。"""
-    ccache = environment.get("AYUGRAM_CCACHE")
+    """ASTRAGRAM_CCACHE 指向 ccache.exe 时，让 MSBuild 经 ccache 调用编译器。"""
+    ccache = environment.get("ASTRAGRAM_CCACHE")
     if not ccache:
         return []
     # ccache 以 cl.exe 的名字运行时，会到 PATH 里找真正的编译器来调用。

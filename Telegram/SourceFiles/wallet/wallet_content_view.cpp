@@ -1,6 +1,7 @@
 #include "wallet/wallet_content_internal.h"
 
 #include "extras/features/window_material/window_material.h"
+#include "wallet/wallet_staking.h"
 
 namespace Wallet {
 using namespace ContentDetails;
@@ -664,7 +665,8 @@ void Content::setupPinned() {
 	_pinnedInner = Ui::CreateChild<Ui::VerticalLayout>(_pinned);
 	_pinnedInner->show();
 
-	setupInfoIsland();
+	const auto staking = CreateStakingCountdown(&_show->session(), lifetime());
+	setupInfoIsland(staking);
 
 	Ui::AddSkip(_pinnedInner, st::walletCardTopSkip);
 	_cardPlaceholder = _pinnedInner->add(
@@ -737,6 +739,7 @@ void Content::setupPinned() {
 		}
 	}, buttons->lifetime());
 
+	AddStakingCard(_pinnedInner, _show, staking);
 	Ui::AddSkip(_pinnedInner, st::walletHeaderBottomSkip);
 
 	_headerShadow = Ui::CreateChild<Ui::PlainShadow>(this);

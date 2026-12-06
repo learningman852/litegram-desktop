@@ -1,0 +1,11 @@
+diff --git a/Makefile.vc b/Makefile.vc
+--- a/Makefile.vc
++++ b/Makefile.vc
+@@ -32,6 +32,6 @@ NOLOGO     = /nologo
+ CCNODBG    = cl.exe $(NOLOGO) /O2 /DNDEBUG
+ CCDEBUG    = cl.exe $(NOLOGO) /Od /Zi /D_DEBUG /RTC1
+-CFLAGS     = /I. /Isrc $(NOLOGO) /MP /W3 /EHsc /c
++CFLAGS     = /I. /Isrc $(NOLOGO) /MP$(ASTRAGRAM_BUILD_JOBS) /W3 /EHsc /c
+ CFLAGS     = $(CFLAGS) /DWIN32 /D_CRT_SECURE_NO_WARNINGS /DWIN32_LEAN_AND_MEAN
+ LDFLAGS    = /LARGEADDRESSAWARE /MANIFEST:EMBED /NXCOMPAT /DYNAMICBASE
+ LDFLAGS    = $(LDFLAGS) $(PLATFORM_LDFLAGS)

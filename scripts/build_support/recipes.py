@@ -41,7 +41,7 @@ STAGES: list[Stage] = [
         dependencies=[],
         commands=r"""git clone https://github.com/desktop-app/patches.git
 cd patches
-git checkout 8a28b8433af70771c3d101c776ad837a94bd47ec
+git checkout cb0462cbe5e54f7db94d91a5986ecd32ce65943b
 """,
     ),
     Stage(
@@ -125,8 +125,8 @@ del rustup-init.exe
         commands=r"""git clone https://github.com/desktop-app/lzma.git
 cd lzma\C\Util\LzmaLib
 SET ToolsetProp=/property:PlatformToolset=%MSBUILD_TOOLSET%
-msbuild -m LzmaLib.sln /property:Configuration=Debug /property:Platform="$X8664" %ToolsetProp%
-msbuild -m LzmaLib.sln /property:Configuration=Release /property:Platform="$X8664" %ToolsetProp%
+msbuild -m:1 LzmaLib.sln /property:CL_MPCount=%ASTRAGRAM_BUILD_JOBS% /property:Configuration=Debug /property:Platform="$X8664" %ToolsetProp%
+msbuild -m:1 LzmaLib.sln /property:CL_MPCount=%ASTRAGRAM_BUILD_JOBS% /property:Configuration=Release /property:Platform="$X8664" %ToolsetProp%
 """,
     ),
     Stage(
@@ -172,7 +172,7 @@ cmake --build . --config Release
         commands=r"""git clone -b openssl-3.5.9 https://github.com/openssl/openssl openssl3
 cd openssl3
 perl Configure no-shared no-tests debug-VC-WIN64A /FS
-jom -j%NUMBER_OF_PROCESSORS% build_libs
+jom -j%ASTRAGRAM_BUILD_JOBS% build_libs
 mkdir out.dbg
 move libcrypto.lib out.dbg
 move libssl.lib out.dbg
@@ -181,7 +181,7 @@ move out.dbg\ossl_static.pdb out.dbg\ossl_static
 jom clean
 move out.dbg\ossl_static out.dbg\ossl_static.pdb
 perl Configure no-shared no-tests VC-WIN64A /FS
-jom -j%NUMBER_OF_PROCESSORS% build_libs
+jom -j%ASTRAGRAM_BUILD_JOBS% build_libs
 mkdir out
 move libcrypto.lib out
 move libssl.lib out
@@ -193,11 +193,20 @@ move ossl_static.pdb out
         location="Libraries",
         version="0",
         dependencies=[],
-        commands=r"""git clone -b v1.5.2 https://github.com/xiph/opus.git
+        commands=r"""mkdir opus
 cd opus
+curl -fL -o opus.tar.gz https://downloads.xiph.org/releases/opus/opus-1.6.1.tar.gz
+$FETCH sha256 opus.tar.gz 6ffcb593207be92584df15b32466ed64bbec99109f007c82205f0194572411a1
+tar -xzf opus.tar.gz --strip-components=1
+cmake -E rm opus.tar.gz
+SET "CFLAGS=/DUSE_WEIGHTS_FILE"
+SET "OPUS_NEON="
+if "%SPECIAL_TARGET%"=="winarm" SET "CFLAGS=/DUSE_WEIGHTS_FILE /D__ARM_NEON"
+if "%SPECIAL_TARGET%"=="winarm" SET "OPUS_NEON=-DOPUS_PRESUME_NEON=ON"
 cmake -B out . ^
 -DCMAKE_INSTALL_PREFIX=%LIBS_DIR%/local ^
--DOPUS_STATIC_RUNTIME=ON
+-DOPUS_STATIC_RUNTIME=ON ^
+-DOPUS_DRED=ON %OPUS_NEON%
 cmake --build out --config Debug
 cmake --build out --config Release
 cmake --install out --config Release
@@ -257,11 +266,11 @@ echo cpu = '%TARGET%' >> %FILE%
 echo endian = 'little' >> %FILE%
 %THIRDPARTY_DIR%\python\Scripts\activate.bat
 meson setup --cross-file %FILE% --prefix %LIBS_DIR%/local --default-library=static --buildtype=debug -Denable_tools=false -Denable_tests=false %DAV1D_ASM_DISABLE% -Db_vscrt=mtd builddir-debug
-meson compile -C builddir-debug
-meson install -C builddir-debug
+meson compile -j %ASTRAGRAM_BUILD_JOBS% -C builddir-debug
+meson install --no-rebuild -C builddir-debug
 meson setup --cross-file %FILE% --prefix %LIBS_DIR%/local --default-library=static --buildtype=release -Denable_tools=false -Denable_tests=false -Db_vscrt=mt builddir-release
-meson compile -C builddir-release
-meson install -C builddir-release
+meson compile -j %ASTRAGRAM_BUILD_JOBS% -C builddir-release
+meson install --no-rebuild -C builddir-release
 copy %LIBS_DIR%\local\lib\libdav1d.a %LIBS_DIR%\local\lib\dav1d.lib
 deactivate
 """,
@@ -287,11 +296,11 @@ echo cpu = '%TARGET%' >> %FILE%
 echo endian = 'little' >> %FILE%
 %THIRDPARTY_DIR%\python\Scripts\activate.bat
 meson setup --cross-file %FILE% --prefix %LIBS_DIR%/local --default-library=static --buildtype=debug -Db_vscrt=mtd builddir-debug
-meson compile -C builddir-debug
-meson install -C builddir-debug
+meson compile -j %ASTRAGRAM_BUILD_JOBS% -C builddir-debug
+meson install --no-rebuild -C builddir-debug
 meson setup --cross-file %FILE% --prefix %LIBS_DIR%/local --default-library=static --buildtype=release -Db_vscrt=mt builddir-release
-meson compile -C builddir-release
-meson install -C builddir-release
+meson compile -j %ASTRAGRAM_BUILD_JOBS% -C builddir-release
+meson install --no-rebuild -C builddir-release
 copy %LIBS_DIR%\local\lib\libopenh264.a %LIBS_DIR%\local\lib\openh264.lib
 deactivate
 """,
@@ -321,10 +330,11 @@ cmake --install . --config Release
         name="libwebp",
         location="Libraries",
         version="0",
-        dependencies=[],
+        dependencies=[str(ROOT / "scripts/build_support/patches/libwebp_parallel.diff")],
         # Makefile.vc 靠 cl 横幅探测架构，本地化横幅与 GNU find 都会让它失败，故显式给 ARCH
-        commands=r"""git clone -b v1.6.0 https://github.com/webmproject/libwebp.git
+        commands=rf"""git clone -b v1.6.0 https://github.com/webmproject/libwebp.git
 cd libwebp
+git apply "{ROOT}/scripts/build_support/patches/libwebp_parallel.diff"
 nmake /f Makefile.vc CFG=debug-static OBJDIR=out RTLIBCFG=static ARCH=$X8664 all
 nmake /f Makefile.vc CFG=release-static OBJDIR=out RTLIBCFG=static ARCH=$X8664 all
 copy out\release-static\$X8664\lib\libwebp.lib out\release-static\$X8664\lib\webp.lib
@@ -357,11 +367,15 @@ cmake --install . --config Release
         name="libvpx",
         location="Libraries",
         version="0",
-        dependencies=["patches/libvpx/*.patch", "patches/build_libvpx_win.sh"],
-        commands=r"""git clone https://github.com/webmproject/libvpx.git
+        dependencies=[
+            "patches/libvpx/*.patch", "patches/build_libvpx_win.sh",
+            str(ROOT / "scripts/build_support/patches/libvpx_parallel.diff"),
+        ],
+        commands=rf"""git clone https://github.com/webmproject/libvpx.git
 cd libvpx
 git checkout v1.14.1
 for /r %%i in (..\patches\libvpx\*) do git apply %%i
+git apply "{ROOT}/scripts/build_support/patches/libvpx_parallel.diff"
 rem x86_64 缺 v145 target，照 0005 补丁的 arm64 先例补一行；\x22 是引号，避开 cmd 引号嵌套
 %THIRDPARTY_DIR%\msys64\usr\bin\sed.exe -i "s/x86_64-win64-vs17\x22/x86_64-win64-vs17 x86_64-win64-vs17-v145\x22/" configure
 SET PATH=%THIRDPARTY_DIR%\msys64\usr\bin;%PATH%
@@ -380,9 +394,9 @@ bash --login ../patches/build_libvpx_win.sh
 cd liblcms2
 %THIRDPARTY_DIR%\python\Scripts\activate.bat
 meson setup --default-library=static --buildtype=debug -Db_vscrt=mtd out/Debug
-meson compile -C out/Debug
+meson compile -j %ASTRAGRAM_BUILD_JOBS% -C out/Debug
 meson setup --default-library=static --buildtype=release -Db_vscrt=mt out/Release
-meson compile -C out/Release
+meson compile -j %ASTRAGRAM_BUILD_JOBS% -C out/Release
 deactivate
 """,
     ),
@@ -406,13 +420,11 @@ deactivate
         name="ffmpeg",
         location="Libraries",
         version="0",
-        dependencies=["patches/ffmpeg/*.patch", "patches/ffmpeg.patch", "patches/build_ffmpeg_win.sh"],
+        dependencies=["cache_keys/opus", "patches/ffmpeg/*.patch", "patches/ffmpeg.patch", "patches/build_ffmpeg_win.sh"],
         commands=r"""git clone -b release/8.1 https://github.com/FFmpeg/FFmpeg.git ffmpeg
 cd ffmpeg
 git checkout e22a4510c982b048945052bd6a503475014b7ba0
-for %%i in (..\patches\ffmpeg\*.patch) do (
-git apply "%%i" || exit /b 1
-)
+for /f "delims=" %%i in ('dir /b /a-d /on ..\patches\ffmpeg\*.patch') do (git apply "..\patches\ffmpeg\%%i" || exit /b 1)
 git apply ../patches/ffmpeg.patch
 SET PATH=%THIRDPARTY_DIR%\msys64\usr\bin;%PATH%
 SET CHERE_INVOKING=enabled_from_arguments
@@ -465,7 +477,7 @@ cmake --install . --config Release
         dependencies=[],
         commands=r"""git clone https://github.com/telegramdesktop/openal-soft.git
 cd openal-soft
-git checkout 00cb9b649c
+git checkout d9dc53ab10
 cmake -B build . ^
 -D LIBTYPE:STRING=STATIC ^
 -D FORCE_STATIC_VCRT=ON ^
@@ -495,11 +507,11 @@ SET "FolderPostfix=_x64"
 cd src\client\windows
 gyp --no-circular-check breakpad_client.gyp --format=ninja
 cd ..\..
-ninja -C out/Debug%FolderPostfix% common crash_generation_client exception_handler
-ninja -C out/Release%FolderPostfix% common crash_generation_client exception_handler
+ninja -j%ASTRAGRAM_BUILD_JOBS% -C out/Debug%FolderPostfix% common crash_generation_client exception_handler
+ninja -j%ASTRAGRAM_BUILD_JOBS% -C out/Release%FolderPostfix% common crash_generation_client exception_handler
 cd tools\windows\dump_syms
-gyp dump_syms.gyp --format=msvs
-if not "%SKIP_DUMPSYMS%"=="1" msbuild -m dump_syms.vcxproj /property:Configuration=Release /property:Platform="x64" %ToolsetProp%
+gyp dump_syms.gyp --format=msvs -Dmsvs_multi_core_compile=0
+if not "%SKIP_DUMPSYMS%"=="1" msbuild -m:1 dump_syms.vcxproj /property:CL_MP=true /property:CL_MPCount=%ASTRAGRAM_BUILD_JOBS% /property:Configuration=Release /property:Platform="x64" %ToolsetProp%
 deactivate
 """,
     ),
@@ -587,6 +599,7 @@ __QT_ANGLE_FEATURES__
 -D ZLIB_WINAPI ^
 -- ^
 __QT_ANGLE_FLAGS__
+-D CMAKE_AUTOGEN_PARALLEL=1 ^
 -D JPEG_FOUND=1 ^
 -D JPEG_INCLUDE_DIR="%MOZJPEG_DIR%" ^
 -D JPEG_LIBRARY_DEBUG="%MOZJPEG_DIR%\Debug\jpeg-static.lib" ^
@@ -618,10 +631,10 @@ cmake --install .
         name="tg_owt",
         location="Libraries",
         version="0",
-        dependencies=[],
+        dependencies=["cache_keys/opus"],
         commands=r"""git clone https://github.com/desktop-app/tg_owt.git
 cd tg_owt
-git checkout a9d098a8f126dff818889d56f4241d7d2aaac9c1
+git checkout a9aea5d1b0bb02a9646941906d671186e9b8bace
 git submodule update --init --recursive
 SET MOZJPEG_PATH=$LIBS_DIR/mozjpeg
 SET OPUS_PATH=$USED_PREFIX/include/opus

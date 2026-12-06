@@ -7,30 +7,30 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "storage/localstorage.h"
 
-#include "storage/serialize_common.h"
-#include "storage/storage_account.h"
-#include "storage/details/storage_file_utilities.h"
-#include "storage/details/storage_settings_scheme.h"
-#include "data/data_session.h"
-#include "data/data_document.h"
-#include "data/data_document_media.h"
 #include "base/platform/base_platform_info.h"
 #include "base/random.h"
-#include "ui/power_saving.h"
-#include "core/update_checker.h"
-#include "core/file_location.h"
 #include "core/application.h"
 #include "core/core_settings.h"
+#include "core/file_location.h"
+#include "core/update_checker.h"
 #include "core/version.h"
+#include "data/data_document.h"
+#include "data/data_document_media.h"
+#include "data/data_session.h"
+#include "lang/lang_instance.h"
+#include "main/main_account.h"
+#include "main/main_domain.h"
+#include "main/main_session.h"
 #include "media/audio/media_audio.h"
 #include "mtproto/mtproto_config.h"
 #include "mtproto/mtproto_dc_options.h"
-#include "main/main_domain.h"
-#include "main/main_account.h"
-#include "main/main_session.h"
+#include "storage/details/storage_file_utilities.h"
+#include "storage/details/storage_settings_scheme.h"
+#include "storage/serialize_common.h"
+#include "storage/storage_account.h"
+#include "ui/power_saving.h"
 #include "window/themes/window_theme.h"
 #include "window/window_saved_windows.h"
-#include "lang/lang_instance.h"
 
 #include <QtCore/QDirIterator>
 #include <QtCore/QSaveFile>
@@ -573,7 +573,7 @@ const QString &readAutoupdatePrefixRaw() {
 			return AutoupdatePrefix(value);
 		}
 	}
-	return AutoupdatePrefix("https://github.com/Kindness-Kismet/AstraGram-Desktop/releases/latest/download");
+	return AutoupdatePrefix("https://github.com/Kindness-Net/AstraGram-Desktop/releases/latest/download");
 }
 
 void writeAutoupdatePrefix(const QString &prefix) {
@@ -582,7 +582,7 @@ void writeAutoupdatePrefix(const QString &prefix) {
 	}
 
 	const auto current = readAutoupdatePrefixRaw();
-    const auto fixedPrefix = QString::fromStdString("https://github.com/Kindness-Kismet/AstraGram-Desktop/releases/latest/download");
+    const auto fixedPrefix = QString::fromStdString("https://github.com/Kindness-Net/AstraGram-Desktop/releases/latest/download");
 	if (current != fixedPrefix) {
 		AutoupdatePrefix(fixedPrefix);
 		QFile f(autoupdatePrefixFile());

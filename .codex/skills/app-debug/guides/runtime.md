@@ -20,7 +20,7 @@
 
 请求是 `{"command":"app.status","args":{}}`，位置参数按原顺序放进 `args.values` 字符串数组。响应是 LF 结束的 UTF-8 JSON：成功含 `ok: true`、`command`、`result`，失败含 `ok: false`、`command`、`error`、`exit_code`。单条请求最多 2 MiB，单条响应最多 16 MiB；`+` 链先编码并检查全部请求帧，超限时不执行任何一段。服务端同时最多接纳 4 条活动连接。单次连接或常规写入最多 3 秒，命令读响应预算为 180 秒；冷启动握手的读写共用 `app.start` 的 60 秒预算。断连或超时后先查询实际状态，不自动重发动作。
 
-`AYUGRAM_DEBUG_ROOT` 选择目标源码及数据根；若 Debug 产物位于其他位置，使用 `AYUGRAM_DEBUG_EXE` 指定可执行文件（macOS 指向 `.app/Contents/MacOS/` 内的程序）。这些选择不跳过实例核对。命令链在本地锁内执行，虚拟指针的分步操作由应用持有，跨 CLI 调用时用对应的松开或离开指令结束。
+`ASTRAGRAM_DEBUG_ROOT` 选择目标源码及数据根；若 Debug 产物位于其他位置，使用 `ASTRAGRAM_DEBUG_EXE` 指定可执行文件（macOS 指向 `.app/Contents/MacOS/` 内的程序）。这些选择不跳过实例核对。命令链在本地锁内执行，虚拟指针的分步操作由应用持有，跨 CLI 调用时用对应的松开或离开指令结束。
 
 ## 服务端指令
 
@@ -57,7 +57,7 @@
 
 指定回环 HTTP 前缀时，实例必须同时使用独立 profile 和 `--offline`。前缀只存本次进程内的 `debugPrefix`，`resolvedPrefix` 仍表示正常持久更新源；`http://127.0.0.1:20101` 这样的地址不会绕过 V2 验签。服务提供 `current6` 和使用相对链接的新格式更新包。
 
-验收安装时，先把完整 Dev 产物复制到独立调试根，使用 `AYUGRAM_DEBUG_ROOT` 绑定该副本；不复制真实 `tdata`。原始包保存在 `tupdates/ready-package`，安装前再次验签，解压后必须包含主程序、Updater、WidgetHelper 以及 Windows x64 的 D3D 模块。`app.install-update` 会退出并重新启动该副本，检查重启后的 `isolatedDebug`、`offline`、`focus_mode`、安装文件摘要和 Updater 日志。
+验收安装时，先把完整 Dev 产物复制到独立调试根，使用 `ASTRAGRAM_DEBUG_ROOT` 绑定该副本；不复制真实 `tdata`。原始包保存在 `tupdates/ready-package`，安装前再次验签，解压后必须包含主程序、Updater、WidgetHelper 以及 Windows x64 的 D3D 模块。`app.install-update` 会退出并重新启动该副本，检查重启后的 `isolatedDebug`、`offline`、`focus_mode`、安装文件摘要和 Updater 日志。
 
 `window.resize` 与 `window.maximize` 用来把窗口摆到指定状态，验证依赖窗口
 宽度的行为（宽屏布局、栏位折叠）。尺寸是 Qt 逻辑像素，与 `control.list` 的几何同一

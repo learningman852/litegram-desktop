@@ -19,17 +19,18 @@ SET "FolderPostfix=_ARM64"
 cd src\client\windows
 gyp --no-circular-check breakpad_client.gyp --format=ninja
 cd ..\..
-ninja -C out/Debug%FolderPostfix% common crash_generation_client exception_handler
-ninja -C out/Release%FolderPostfix% common crash_generation_client exception_handler
+ninja -j%ASTRAGRAM_BUILD_JOBS% -C out/Debug%FolderPostfix% common crash_generation_client exception_handler
+ninja -j%ASTRAGRAM_BUILD_JOBS% -C out/Release%FolderPostfix% common crash_generation_client exception_handler
 cd tools\windows\dump_syms
-gyp dump_syms.gyp --format=msvs
-if not "%SKIP_DUMPSYMS%"=="1" msbuild -m dump_syms.vcxproj /property:Configuration=Release /property:Platform="x64" %ToolsetProp%
+gyp dump_syms.gyp --format=msvs -Dmsvs_multi_core_compile=0
+if not "%SKIP_DUMPSYMS%"=="1" msbuild -m:1 dump_syms.vcxproj /property:CL_MP=true /property:CL_MPCount=%ASTRAGRAM_BUILD_JOBS% /property:Configuration=Release /property:Platform="x64" %ToolsetProp%
 deactivate
 """,
-	"libvpx": r"""git clone https://github.com/webmproject/libvpx.git
+	"libvpx": rf"""git clone https://github.com/webmproject/libvpx.git
 cd libvpx
 git checkout v1.14.1
 for /r %%i in (..\patches\libvpx\*) do git apply %%i
+git apply "{ROOT}/scripts/build_support/patches/libvpx_parallel.diff"
 SET PATH=%THIRDPARTY_DIR%\msys64\usr\bin;%PATH%
 SET CHERE_INVOKING=enabled_from_arguments
 SET MSYS2_PATH_TYPE=inherit
@@ -58,20 +59,18 @@ echo cpu = '%TARGET%' >> %FILE%
 echo endian = 'little' >> %FILE%
 %THIRDPARTY_DIR%\python\Scripts\activate.bat
 meson setup --cross-file %FILE% --prefix %LIBS_DIR%/local --default-library=static --buildtype=debug -Denable_tools=false -Denable_tests=false %DAV1D_ASM_DISABLE% -Db_vscrt=mtd builddir-debug
-meson compile -C builddir-debug
-meson install -C builddir-debug
+meson compile -j %ASTRAGRAM_BUILD_JOBS% -C builddir-debug
+meson install --no-rebuild -C builddir-debug
 meson setup --cross-file %FILE% --prefix %LIBS_DIR%/local --default-library=static --buildtype=release -Denable_tools=false -Denable_tests=false -Db_vscrt=mt builddir-release
-meson compile -C builddir-release
-meson install -C builddir-release
+meson compile -j %ASTRAGRAM_BUILD_JOBS% -C builddir-release
+meson install --no-rebuild -C builddir-release
 copy %LIBS_DIR%\local\lib\libdav1d.a %LIBS_DIR%\local\lib\dav1d.lib
 deactivate
 """,
 	"ffmpeg": r"""git clone -b release/8.1 https://github.com/FFmpeg/FFmpeg.git ffmpeg
 cd ffmpeg
 git checkout e22a4510c982b048945052bd6a503475014b7ba0
-for %%i in (..\patches\ffmpeg\*.patch) do (
-git apply "%%i" || exit /b 1
-)
+for /f "delims=" %%i in ('dir /b /a-d /on ..\patches\ffmpeg\*.patch') do (git apply "..\patches\ffmpeg\%%i" || exit /b 1)
 git apply ../patches/ffmpeg.patch
 SET PATH=%THIRDPARTY_DIR%\msys64\usr\bin;%PATH%
 SET CHERE_INVOKING=enabled_from_arguments
@@ -97,18 +96,18 @@ echo cpu = '%TARGET%' >> %FILE%
 echo endian = 'little' >> %FILE%
 %THIRDPARTY_DIR%\python\Scripts\activate.bat
 meson setup --cross-file %FILE% --prefix %LIBS_DIR%/local --default-library=static --buildtype=debug -Db_vscrt=mtd builddir-debug
-meson compile -C builddir-debug
-meson install -C builddir-debug
+meson compile -j %ASTRAGRAM_BUILD_JOBS% -C builddir-debug
+meson install --no-rebuild -C builddir-debug
 meson setup --cross-file %FILE% --prefix %LIBS_DIR%/local --default-library=static --buildtype=release -Db_vscrt=mt builddir-release
-meson compile -C builddir-release
-meson install -C builddir-release
+meson compile -j %ASTRAGRAM_BUILD_JOBS% -C builddir-release
+meson install --no-rebuild -C builddir-release
 copy %LIBS_DIR%\local\lib\libopenh264.a %LIBS_DIR%\local\lib\openh264.lib
 deactivate
 """,
 	"openssl3": r"""git clone -b openssl-3.5.9 https://github.com/openssl/openssl openssl3
 cd openssl3
 perl Configure no-shared no-tests debug-VC-WIN64-ARM /FS
-jom -j%NUMBER_OF_PROCESSORS% build_libs
+jom -j%ASTRAGRAM_BUILD_JOBS% build_libs
 mkdir out.dbg
 move libcrypto.lib out.dbg
 move libssl.lib out.dbg
@@ -117,7 +116,7 @@ move out.dbg\ossl_static.pdb out.dbg\ossl_static
 jom clean
 move out.dbg\ossl_static out.dbg\ossl_static.pdb
 perl Configure no-shared no-tests VC-WIN64-ARM /FS /Gs4096
-jom -j%NUMBER_OF_PROCESSORS% build_libs
+jom -j%ASTRAGRAM_BUILD_JOBS% build_libs
 mkdir out
 move libcrypto.lib out
 move libssl.lib out

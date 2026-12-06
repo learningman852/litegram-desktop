@@ -62,10 +62,10 @@ def build_environment(base: dict[str, str]) -> dict[str, str]:
     environment["PYTHONUTF8"] = "0"
     # dav1d 的 arm64 补丁靠 git revert 落提交，没有身份会直接失败
     environment.update({
-        "GIT_AUTHOR_NAME": "AyuGram Build",
-        "GIT_AUTHOR_EMAIL": "build@ayugram.invalid",
-        "GIT_COMMITTER_NAME": "AyuGram Build",
-        "GIT_COMMITTER_EMAIL": "build@ayugram.invalid",
+        "GIT_AUTHOR_NAME": "AstraGram Build",
+        "GIT_AUTHOR_EMAIL": "build@astragram.invalid",
+        "GIT_COMMITTER_NAME": "AstraGram Build",
+        "GIT_COMMITTER_EMAIL": "build@astragram.invalid",
     })
     # 该变量会让 bat 里的相对路径调用失效
     environment.pop("NoDefaultCurrentDirectoryInExePath", None)

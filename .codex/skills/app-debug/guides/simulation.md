@@ -25,6 +25,14 @@ simulation.open group + screenshot.take
 
 ## 固定场景
 
+以下样本要求 `app.start --no-focus --offline --profile <名称>` 以及 `simulation.enter`。
+
+| 指令 | 模拟范围 |
+|---|---|
+| `simulation.voice [show\|info\|recording [文字]\|paused [文字]\|ready [文字]\|state\|collapse\|expand\|text <文字>\|close]` | 正式听写设置、介绍、语音胶囊和文字面板；固定识别输入不访问麦克风。`state` 报告文字几何、控件分离、裁切和两种发送动作的计数，发送动作只记在样本内。`close` 结束样本。 |
+
+语音布局也可从输入框「+ → 录制消息 → 录制语音」进入。独立离线模拟的语音入口不受麦克风权限或设备可用性限制，打开同一内存样本，不采集音频。
+
 `simulation.compose-ai [on|off]` 查询或注入本地 AI 样式，供输入区按钮与提示气泡验证；仅限独立模拟配置。
 `on` 重置 AI 与发送为文件提示的关闭记录；输入至少 10 个字符后显示 AI 按钮，超过消息长度上限后显示发送为文件按钮。样式只存内存，重启恢复；验证时不点击 AI 处理或发送按钮。
 

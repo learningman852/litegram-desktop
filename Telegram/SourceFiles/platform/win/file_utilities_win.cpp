@@ -18,17 +18,103 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include <QtWidgets/QFileDialog>
 #include <QtGui/QDesktopServices>
+#include <QtCore/QDir>
+#include <QtCore/QFile>
+#include <QtCore/QFileInfo>
 #include <QtCore/QSettings>
 #include <QtCore/QStandardPaths>
 
+#include <gsl/gsl>
+
+#include <windows.h>
 #include <Shlwapi.h>
 #include <Windowsx.h>
+#include <io.h>
+
+#include <array>
+#include <cstring>
+#include <optional>
+#include <string>
 
 HBITMAP qt_pixmapToWinHBITMAP(const QPixmap &, int hbitmapFormat);
 
 namespace Platform {
 namespace File {
 namespace {
+
+struct FileIdentity {
+	ULONGLONG volume = 0;
+	std::array<BYTE, 16> id = {};
+	bool extended = false;
+
+	bool operator==(const FileIdentity &other) const = default;
+};
+
+[[nodiscard]] HANDLE NativeFileHandle(const QFile &file) {
+	const auto descriptor = file.handle();
+	return (descriptor < 0)
+		? INVALID_HANDLE_VALUE
+		: reinterpret_cast<HANDLE>(_get_osfhandle(descriptor));
+}
+
+[[nodiscard]] std::wstring NativeFilePath(const QFile &file) {
+	const auto path = QDir::toNativeSeparators(
+		QFileInfo(file).absoluteFilePath()).toStdWString();
+	if (path.starts_with(L"\\\\?\\")) {
+		return path;
+	}
+	return path.starts_with(L"\\\\")
+		? L"\\\\?\\UNC\\" + path.substr(2)
+		: L"\\\\?\\" + path;
+}
+
+[[nodiscard]] HANDLE OpenFileEntry(
+		const std::wstring &path,
+		DWORD access) {
+	return CreateFileW(
+		path.c_str(),
+		access | FILE_READ_ATTRIBUTES,
+		FILE_SHARE_READ | FILE_SHARE_WRITE,
+		nullptr,
+		OPEN_EXISTING,
+		FILE_FLAG_OPEN_REPARSE_POINT,
+		nullptr);
+}
+
+[[nodiscard]] std::optional<FileIdentity> ReadFileIdentity(HANDLE handle) {
+	auto info = FILE_ID_INFO();
+	if (GetFileInformationByHandleEx(handle, FileIdInfo, &info, sizeof(info))) {
+		const auto id = std::to_array(info.FileId.Identifier);
+		if (id == std::array<BYTE, 16>()) {
+			return std::nullopt;
+		}
+		return FileIdentity{
+			.volume = info.VolumeSerialNumber,
+			.id = id,
+			.extended = true,
+		};
+	}
+	const auto error = GetLastError();
+	if ((error != ERROR_INVALID_PARAMETER)
+		&& (error != ERROR_NOT_SUPPORTED)
+		&& (error != ERROR_INVALID_FUNCTION)) {
+		return std::nullopt;
+	}
+
+	// Windows 7 和 FAT32 不支持扩展文件 ID，使用卷号与传统文件索引。
+	auto legacy = BY_HANDLE_FILE_INFORMATION();
+	if (!GetFileInformationByHandle(handle, &legacy)) {
+		return std::nullopt;
+	}
+	const auto index = (ULONGLONG(legacy.nFileIndexHigh) << 32)
+		| legacy.nFileIndexLow;
+	if (!index) {
+		return std::nullopt;
+	}
+	auto result = FileIdentity{ .volume = legacy.dwVolumeSerialNumber };
+	std::memcpy(result.id.data(), &index, sizeof(index));
+	return result;
+}
 
 class OpenWithApp {
 public:
@@ -140,6 +226,62 @@ bool ShouldSaveZoneInformation() {
 	return (value != 1);
 }
 } // namespace
+
+bool IsUnmoved(const QFile &file) {
+	const auto handle = NativeFileHandle(file);
+	if (handle == INVALID_HANDLE_VALUE) {
+		return false;
+	}
+	const auto identity = ReadFileIdentity(handle);
+	if (!identity) {
+		return false;
+	}
+	const auto entry = OpenFileEntry(NativeFilePath(file), 0);
+	if (entry == INVALID_HANDLE_VALUE) {
+		return false;
+	}
+	const auto guard = gsl::finally([&] { CloseHandle(entry); });
+	return ReadFileIdentity(entry) == identity;
+}
+
+void CloseAndRemoveIfUnmoved(QFile &file) {
+	const auto handle = NativeFileHandle(file);
+	if (handle == INVALID_HANDLE_VALUE) {
+		file.close();
+		return;
+	}
+	const auto path = NativeFilePath(file);
+	// 保留允许删除共享的句柄，避免关闭 Qt 句柄后文件 ID 被复用。
+	const auto retained = ReOpenFile(
+		handle,
+		FILE_READ_ATTRIBUTES,
+		FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+		0);
+	file.close();
+	if (retained == INVALID_HANDLE_VALUE) {
+		return;
+	}
+	const auto retainedGuard = gsl::finally([&] { CloseHandle(retained); });
+	const auto identity = ReadFileIdentity(retained);
+	if (!identity) {
+		return;
+	}
+	const auto entry = OpenFileEntry(path, DELETE);
+	if (entry == INVALID_HANDLE_VALUE) {
+		return;
+	}
+	const auto entryGuard = gsl::finally([&] { CloseHandle(entry); });
+	if (ReadFileIdentity(entry) != identity) {
+		return;
+	}
+	// 通过已核对的句柄删除，不再按路径查找目标。
+	auto disposition = FILE_DISPOSITION_INFO{ TRUE };
+	SetFileInformationByHandle(
+		entry,
+		FileDispositionInfo,
+		&disposition,
+		sizeof(disposition));
+}
 
 void UnsafeOpenEmailLink(const QString &email) {
 	auto url = QUrl(qstr("mailto:") + email);

@@ -22,13 +22,13 @@ public:
 
 	[[nodiscard]] not_null<VerticalLayout*> tab(int index) const;
 	void showTab(int index, anim::type animated = anim::type::normal);
+	void finishAnimating();
 
 private:
 	int resizeGetHeight(int newWidth) override;
 	void paintEvent(QPaintEvent *e) override;
 	void visibleTopBottomUpdated(int visibleTop, int visibleBottom) override;
 
-	void finishAnimating();
 	void applyChildrenVisibleRange();
 
 	const style::color _bg;

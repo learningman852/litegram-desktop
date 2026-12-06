@@ -1,0 +1,20 @@
+diff --git a/build/make/gen_msvs_sln.sh b/build/make/gen_msvs_sln.sh
+--- a/build/make/gen_msvs_sln.sh
++++ b/build/make/gen_msvs_sln.sh
+@@ -162,6 +162,7 @@ process_makefile() {
+     IFS=$'\r'$'\n'
+     local TAB=$'\t'
+     cat <<EOF
++.NOTPARALLEL:
+ MSBUILD_TOOL := msbuild.exe
+ found_devenv := \$(shell which \$(MSBUILD_TOOL) >/dev/null 2>&1 && echo yes)
+ .nodevenv.once:
+@@ -189,7 +190,7 @@ clean::
+ .PHONY: $nows_sln_config
+ ifneq (\$(found_devenv),)
+ $nows_sln_config: $outfile
+-${TAB}\$(MSBUILD_TOOL) $outfile -m -t:Build \\
++${TAB}\$(MSBUILD_TOOL) $outfile -m:1 -p:CL_MPCount="${ASTRAGRAM_BUILD_JOBS}" -t:Build \\
+ ${TAB}${TAB}-p:Configuration="$config" -p:Platform="$platform"
+ else
+ $nows_sln_config: $outfile .nodevenv.once
