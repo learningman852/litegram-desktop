@@ -1,8 +1,4 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<svg width="32px" height="32px" viewBox="0 0 32 32" version="1.1" xmlns="http://www.w3.org/2000/svg">
-    <g fill="none" stroke="#FFFFFF" stroke-width="1.667" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="8.833" y="8.833" width="14.333" height="14.333" rx="2.4"/>
-        <path d="M19.5,14.5 L17.5,14.5 L17.5,12.5 M17.5,14.5 L20.333,11.667"/>
-        <path d="M12.5,17.5 L14.5,17.5 L14.5,19.5 M14.5,17.5 L11.667,20.333"/>
-    </g>
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24">
+<rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<g transform="translate(7 7) scale(.416667)"><path fill="#fff" d="M8.586 14H6c-1.204-.079-1.357-1.672-.259-1.966L6 12h5c.271.018.511.096.707.293.197.196.275.436.293.707v5l-.034.259c-.294 1.098-1.887.945-1.966-.259v-2.586l-5.293 5.293c-.409.359-1.01.404-1.414 0s-.359-1.005 0-1.414ZM14 8.586l5.293-5.293c.409-.359 1.01-.404 1.414 0s.359 1.005 0 1.414L15.414 10H18c1.204.079 1.357 1.672.259 1.966L18 12h-5c-.271-.018-.511-.096-.707-.293-.197-.196-.275-.436-.293-.707V6l.034-.259C12.328 4.643 13.921 4.796 14 6Z"/></g>
 </svg>

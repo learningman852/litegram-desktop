@@ -80,6 +80,47 @@ constexpr auto kMembersInlineMax = 5;
 
 } // namespace
 
+void AddUnofficialSecurityRiskWarning(
+		not_null<Ui::VerticalLayout*> layout,
+		not_null<UserData*> user) {
+	const auto wrap = layout->add(
+		object_ptr<Ui::SlideWrap<Ui::VerticalLayout>>(
+			layout,
+			object_ptr<Ui::VerticalLayout>(layout)));
+	const auto content = wrap->entity();
+	user->session().changes().peerFlagsValue(
+		user,
+		Data::PeerUpdate::Flag::FullInfo
+	) | rpl::on_next([=] {
+		while (content->count()) {
+			delete content->widgetAt(0);
+		}
+		const auto risk = user->unofficialSecurityRisk();
+		if (risk) {
+			auto helper = Ui::Text::CustomEmojiHelper();
+			auto icon = helper.paletteDependent(Ui::AttentionMarkEmoji());
+			auto label = object_ptr<Ui::FlatLabel>(
+				content,
+				tr::lng_profile_unofficial_warning(
+					lt_icon,
+					rpl::single(std::move(icon)),
+					lt_name,
+					rpl::single(TextWithEntities{ user->firstName }),
+					tr::marked),
+				st::defaultDividerLabel.label,
+				st::defaultPopupMenu,
+				helper.context([=] { content->update(); }));
+			content->add(object_ptr<Ui::DividerLabel>(
+				content,
+				std::move(label),
+				st::defaultBoxDividerLabelPadding,
+				st::defaultDividerLabel.bar));
+		}
+		content->resizeToWidth(content->width());
+		wrap->toggle(risk, anim::type::instant);
+	}, content->lifetime());
+}
+
 InnerWidget::InnerWidget(
 	QWidget *parent,
 	not_null<Controller*> controller,

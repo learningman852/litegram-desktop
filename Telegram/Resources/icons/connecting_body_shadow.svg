@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="4" height="40" viewBox="0 0 12 120">
+  <linearGradient id="fade" x2="0" y2="1">
+    <stop offset="0.00417" stop-color="#fff" stop-opacity="0.0000"/>
+    <stop offset="0.06250" stop-color="#fff" stop-opacity="0.0000"/>
+    <stop offset="0.07917" stop-color="#fff" stop-opacity="0.0078"/>
+    <stop offset="0.09583" stop-color="#fff" stop-opacity="0.0235"/>
+    <stop offset="0.10417" stop-color="#fff" stop-opacity="0.0392"/>
+    <stop offset="0.11250" stop-color="#fff" stop-opacity="0.0784"/>
+    <stop offset="0.12083" stop-color="#fff" stop-opacity="0.1255"/>
+    <stop offset="0.12917" stop-color="#fff" stop-opacity="0.3020"/>
+    <stop offset="0.87083" stop-color="#fff" stop-opacity="0.3020"/>
+    <stop offset="0.87917" stop-color="#fff" stop-opacity="0.2588"/>
+    <stop offset="0.88750" stop-color="#fff" stop-opacity="0.2353"/>
+    <stop offset="0.89583" stop-color="#fff" stop-opacity="0.1647"/>
+    <stop offset="0.90417" stop-color="#fff" stop-opacity="0.1373"/>
+    <stop offset="0.92083" stop-color="#fff" stop-opacity="0.0902"/>
+    <stop offset="0.93750" stop-color="#fff" stop-opacity="0.0510"/>
+    <stop offset="0.94583" stop-color="#fff" stop-opacity="0.0392"/>
+    <stop offset="0.95417" stop-color="#fff" stop-opacity="0.0235"/>
+    <stop offset="0.97083" stop-color="#fff" stop-opacity="0.0078"/>
+    <stop offset="0.98750" stop-color="#fff" stop-opacity="0.0000"/>
+    <stop offset="0.99583" stop-color="#fff" stop-opacity="0.0000"/>
+  </linearGradient>
+  <rect width="12" height="120" fill="url(#fade)"/>
+</svg>

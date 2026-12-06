@@ -1,5 +1,5 @@
 - Adapted to official Telegram Desktop 7.5.1
-- Added three more desktop icon packs and expanded Solar and Remix coverage, so more list, menu and folder icons follow the selected pack
+- Matched the new desktop icons to MingCute, so they blend with the existing interface
 - Added dictation in settings with on-device speech processing, so you can speak a voice message and send it as text
 - Added voice message recording to the attach menu, so you can start recording without opening a chat-specific action
 - Aligned the recording capsule with the composer, so the recording bar, waveform and action buttons keep their spacing and alignment at every window width
@@ -10,11 +10,13 @@
 - Fixed equal-width tab highlighting, so the active tab keeps its highlight state after re-layout
 - Fixed an issue with cached media streaming that previously failed to resume a request from its current offset
 - Fixed missing icons in 7.5.1 styles, so several list and menu icons render again
+- Improved the Post Story menu icon, with a visible gap between the solid arc and the segmented ring
+- Restored the unofficial-client security warning on bot profiles when Telegram flags a risk
 
 ---
 
 - 适配了官方 Telegram Desktop 7.5.1
-- 新增了三套桌面图标包并扩充了 Solar 与 Remix 的覆盖范围，现在更多列表、菜单和文件夹图标会跟随所选图标包
+- 将新增的桌面图标统一为 MingCute 风格，与原有界面保持一致
 - 新增了设置中的听写功能，处理过程在本地完成，现在可以说出语音消息并以文字发送
 - 新增了附件菜单中的语音消息录制入口，无需进入聊天专属操作即可开始录音
 - 调整了录音胶囊与输入框的对齐，现在录音面板、波形和操作按钮在任意窗口宽度下都保持一致的间距与对齐
@@ -25,3 +27,5 @@
 - 修复了等宽标签页的高亮状态，现在重新布局后当前标签页仍保持高亮
 - 修复了缓存媒体流的问题，该问题曾导致请求无法从当前偏移量续传
 - 修复了 7.5.1 样式中缺失的图标，现在部分列表与菜单图标重新显示
+- 改善了「发布动态」菜单图标，在实线与分段圆环之间留出清晰间距
+- 恢复了机器人资料页的非官方客户端安全提示，当 Telegram 标记风险时会显示该提示
